@@ -692,3 +692,273 @@ body[data-intro="running"] {
     opacity: 1;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Works                                                               */
+/* ------------------------------------------------------------------ */
+
+/*
+  The wrapper is tall; the stage inside it is sticky. Scrolling the wrapper
+  is what drives the carousel, which means the page never intercepts the
+  wheel and both boundaries are ordinary page scroll.
+*/
+.works {
+  position: relative;
+  z-index: 3;
+  height: calc(100vh + (var(--works-count) - 1) * var(--works-step));
+}
+
+.works__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: var(--margin);
+}
+
+.works__head {
+  position: absolute;
+  top: var(--nav-top);
+  left: var(--margin);
+  right: var(--margin);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: calc(var(--grid) * 2);
+  border-bottom: var(--hairline-w) solid var(--hairline);
+}
+
+.works__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2.6rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.works__index,
+.tile__caption,
+.work-detail__meta,
+.work-detail__facts dt,
+.work-detail__link {
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  color: var(--fg-metadata);
+}
+
+.works__index {
+  margin: 0;
+}
+
+.works__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---- the diagonal stack -------------------------------------------- */
+
+.works__stack {
+  position: relative;
+  width: var(--tile-w);
+  aspect-ratio: var(--tile-ratio);
+  transform-origin: center center;
+  transition: transform 700ms var(--ease-out);
+  z-index: 2;
+}
+
+/* Detail composition: the stack steps aside and shrinks as a group, but
+   the selected tile is scaled back up so it stays obviously the subject. */
+.works__stage[data-detail="true"] .works__stack {
+  transform: translateX(-28%) scale(0.8);
+}
+
+.tile {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  background: var(--bg);
+  border: var(--hairline-w) solid var(--fg);
+  /* Same spaced frame as the About cards. */
+  outline: var(--hairline-w) solid var(--frame);
+  outline-offset: var(--frame-gap);
+  transform-origin: center center;
+  will-change: transform, opacity, filter;
+  transition: filter var(--dur-base) linear;
+}
+
+.works__stage[data-detail="true"] .tile[data-selected="true"] {
+  /* Counter the group scale so the subject keeps its presence. */
+  transform: scale(1.16) !important;
+  transition: transform 700ms var(--ease-out);
+}
+
+.tile__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.tile__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--grid) * -3.2);
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg-muted);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.tile[data-selected="true"] .tile__caption {
+  opacity: 1;
+  color: var(--fg-metadata);
+}
+
+/* ---- detail panel --------------------------------------------------- */
+
+.work-detail {
+  position: absolute;
+  right: var(--margin);
+  top: 50%;
+  width: min(38ch, 34vw);
+  transform: translateY(-50%);
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 420ms var(--ease-out);
+}
+
+.works__stage[data-detail="true"] .work-detail {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.work-detail__meta {
+  margin: 0 0 calc(var(--grid) * 2);
+}
+
+.work-detail__title {
+  margin: 0 0 calc(var(--grid) * 2);
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.work-detail__body {
+  margin: 0 0 calc(var(--grid) * 3);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  color: var(--fg);
+}
+
+.work-detail__facts {
+  margin: 0 0 calc(var(--grid) * 3);
+  display: grid;
+  gap: var(--grid);
+}
+
+.work-detail__facts > div {
+  display: grid;
+  grid-template-columns: 10ch 1fr;
+  gap: var(--grid);
+  padding-top: var(--grid);
+  border-top: var(--hairline-w) solid var(--hairline);
+}
+
+.work-detail__facts dt,
+.work-detail__facts dd {
+  margin: 0;
+}
+
+.work-detail__facts dd {
+  font-size: var(--step-0);
+  color: var(--fg);
+}
+
+.work-detail__link {
+  display: inline-block;
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: var(--hairline-w) solid currentColor;
+  padding-bottom: 2px;
+}
+
+/* Present for assistive tech and with JS off; never shown visually. */
+.works__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Works responsive ----------------------------------------------- */
+
+@media (max-width: 1023px) {
+  .work-detail {
+    width: min(40ch, 42vw);
+  }
+  .works__stage[data-detail="true"] .works__stack {
+    transform: translateX(-30%) scale(0.74);
+  }
+}
+
+/*
+  Below this the stack and a side panel cannot share a row without both
+  becoming unusable, so the composition turns vertical: stack above,
+  detail beneath. The interaction is unchanged.
+*/
+@media (max-width: 767px) {
+  /* Keep the stack optically centred; the detail sits beneath it. Anchoring
+     it to the top pushed the tail of the diagonal into the header. */
+  .works__stage {
+    padding-top: calc(var(--nav-top) + 72px);
+    padding-bottom: 34vh;
+  }
+  .works__stage[data-detail="true"] .works__stack {
+    transform: translateY(-16%) scale(0.72);
+  }
+  .work-detail {
+    right: var(--margin);
+    left: var(--margin);
+    top: auto;
+    bottom: calc(var(--grid) * 4);
+    width: auto;
+    transform: none;
+  }
+  .work-detail__body {
+    display: none;
+  }
+  .work-detail__facts > div {
+    grid-template-columns: 9ch 1fr;
+  }
+}
+
+@media (max-width: 379px) {
+  .work-detail__facts {
+    gap: calc(var(--grid) * 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .works__stack,
+  .work-detail,
+  .tile,
+  .tile__caption {
+    transition: none;
+  }
+}

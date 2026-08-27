@@ -65,6 +65,12 @@
   --block-radius: 0px;
   --hairline-w: 1px;
   --section-gap: clamp(72px, 10vh, 140px);
+  /* Works. Tile width drives the whole diagonal composition. */
+  --tile-w: clamp(200px, 24vw, 380px);
+  --tile-ratio: 4 / 3;
+  /* Scroll distance spent on each step between tiles. */
+  --works-step: 78vh;
+
   --overlay-pad: clamp(24px, 3.2vw, 56px);
   --overlay-max: 820px;
 

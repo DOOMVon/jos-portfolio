@@ -2,6 +2,7 @@ import { Hero } from "@/components/hero/Hero";
 import { IntroSequence } from "@/components/intro/IntroSequence";
 import { MalvinSection } from "@/components/malvin/MalvinSection";
 import { Nav } from "@/components/nav/Nav";
+import { WorksSection } from "@/components/works/WorksSection";
 
 /**
  * Landing page + Malvin section.
@@ -21,6 +22,7 @@ export default function Home() {
       }
     >
       <MalvinSection />
+      <WorksSection />
     </IntroSequence>
   );
 }
