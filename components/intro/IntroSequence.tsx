@@ -31,7 +31,15 @@ type Mount = "intro" | "idle" | "none";
  * targets: you cannot land particles on typography that has not been laid
  * out yet. Regions fade in as the particles arrive on them.
  */
-export function IntroSequence({ children }: { children: React.ReactNode }) {
+export function IntroSequence({
+  landing,
+  children,
+}: {
+  /** The landing viewport. Measured by the engine to build reveal targets. */
+  landing: React.ReactNode;
+  /** Everything below the fold. Outside .page so it scrolls normally. */
+  children?: React.ReactNode;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlyphEngine | null>(null);
@@ -115,6 +123,16 @@ export function IntroSequence({ children }: { children: React.ReactNode }) {
     };
   }, [mount]);
 
+  // Lock page scroll until the intro resolves, then release it so the user
+  // can continue naturally into the Malvin section.
+  useEffect(() => {
+    const locked = status === "running" || status === "reduced";
+    document.body.dataset.intro = locked ? "running" : "done";
+    return () => {
+      document.body.dataset.intro = "done";
+    };
+  }, [status]);
+
   const skip = useCallback(() => {
     engineRef.current?.skip();
   }, []);
@@ -130,8 +148,10 @@ export function IntroSequence({ children }: { children: React.ReactNode }) {
   return (
     <GlyphProvider value={api}>
       <div className="page" data-revealed={revealed} ref={pageRef}>
-        {children}
+        {landing}
       </div>
+
+      {children}
 
       <canvas
         ref={canvasRef}

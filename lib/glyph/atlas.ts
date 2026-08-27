@@ -60,6 +60,30 @@ export function buildAtlas(
  * `spread` widens the window so a region never reads as a single repeated
  * character.
  */
+/**
+ * Cached atlases, keyed by font stack, colour and DPR.
+ *
+ * The landing page needs light glyphs on the dark page; the Malvin blocks
+ * need dark glyphs on their light fill. Both are the same grid rendered in a
+ * different ink, so they are built once each and shared by every surface
+ * rather than rebuilt per component.
+ */
+const cache = new Map<string, GlyphAtlas>();
+
+export function getAtlas(
+  fontStack: string,
+  color: string,
+  dpr: number
+): GlyphAtlas {
+  const key = `${fontStack}|${color}|${dpr}`;
+  let atlas = cache.get(key);
+  if (!atlas) {
+    atlas = buildAtlas(fontStack, color, dpr);
+    cache.set(key, atlas);
+  }
+  return atlas;
+}
+
 export function glyphForDepth(
   atlas: GlyphAtlas,
   depth: number,

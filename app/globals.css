@@ -26,7 +26,16 @@ body {
   line-height: var(--lh-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow: hidden; /* landing page is a single viewport, no scroll yet */
+}
+
+/*
+  Scroll is locked until the intro resolves. Without this a visitor can
+  scroll into the Malvin section while the character field is still playing,
+  which throws away the sequence and leaves the glyph canvas painting over
+  content it never measured.
+*/
+body[data-intro="running"] {
+  overflow: hidden;
 }
 
 ::selection {
@@ -46,7 +55,7 @@ body {
 .page {
   position: relative;
   z-index: var(--z-page);
-  height: 100dvh;
+  min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
   padding: var(--nav-top) var(--margin) calc(var(--grid) * 4);
@@ -284,5 +293,314 @@ body {
 
   .reveal-region {
     transition: opacity 200ms linear;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Malvin section                                                      */
+/* ------------------------------------------------------------------ */
+
+.malvin {
+  /*
+    Above the intro's fixed fullscreen canvas. That canvas is transparent and
+    inert once the intro resolves, but it spans the viewport forever, so
+    anything that scrolls past it has to sit on a higher layer.
+  */
+  position: relative;
+  z-index: 3;
+  padding: var(--section-gap) var(--margin) var(--section-gap);
+}
+
+.malvin__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: calc(var(--grid) * 3);
+  margin-bottom: calc(var(--grid) * 3);
+  border-bottom: var(--hairline-w) solid var(--hairline);
+}
+
+.malvin__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4vw, 3.5rem);
+  font-weight: 500;
+  letter-spacing: var(--tracking-hero);
+  line-height: 1;
+}
+
+.malvin__index {
+  margin: 0;
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  color: var(--fg-metadata);
+}
+
+/*
+  Four across, with the photo square: its column is sized to the row height
+  via aspect-ratio on the block itself, so the square stays square without
+  anyone hard-coding a pixel value.
+*/
+.malvin__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  gap: var(--block-gap);
+  align-items: stretch;
+}
+
+.block {
+  position: relative;
+  overflow: hidden;
+  border: var(--hairline-w) solid var(--fg);
+  border-radius: var(--block-radius);
+  background: var(--fg);
+  color: var(--bg);
+  padding: var(--block-pad);
+  margin: 0;
+  min-height: clamp(260px, 34vh, 400px);
+  text-align: left;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.block--info {
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.block--photo {
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  height: 100%;
+  width: auto;
+}
+
+.block__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.block__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Monochrome by default; colour only ever appears in the cursor region. */
+  filter: grayscale(1) contrast(1.04);
+  user-select: none;
+}
+
+.block__label {
+  position: relative;
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.1vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin-top: auto;
+  margin-bottom: auto;
+  white-space: pre;
+}
+
+.block__foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--grid);
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+.block__hint {
+  color: rgba(24, 24, 24, 0.55);
+}
+
+.block__view {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+  border-bottom: var(--hairline-w) solid currentColor;
+  padding-bottom: 2px;
+}
+
+.block--info:hover .block__view,
+.block--info:focus-visible .block__view {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ------------------------------------------------------------------ */
+/* Information overlay                                                 */
+/* ------------------------------------------------------------------ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: grid;
+  place-items: center;
+  padding: var(--margin);
+  background: rgba(24, 24, 24, 0.88);
+}
+
+.overlay__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.overlay__panel {
+  position: relative;
+  width: min(100%, var(--overlay-max));
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: var(--overlay-pad);
+  border: var(--hairline-w) solid var(--hairline);
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.overlay__panel[data-revealed="true"] {
+  opacity: 1;
+}
+
+.overlay__eyebrow {
+  margin: 0 0 calc(var(--grid) * 3);
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  color: var(--fg-metadata);
+}
+
+.overlay__body {
+  margin: 0 0 calc(var(--grid) * 2);
+  font-size: var(--step-1);
+  line-height: 1.55;
+  max-width: 62ch;
+  color: var(--fg);
+}
+
+.overlay__body:last-child {
+  margin-bottom: 0;
+}
+
+.service {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(var(--grid) * 3);
+  padding: calc(var(--grid) * 3) 0;
+  border-top: var(--hairline-w) solid var(--hairline);
+}
+
+.service__number {
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  color: var(--fg-metadata);
+  padding-top: 4px;
+}
+
+.service__title {
+  margin: 0 0 var(--grid);
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.service__stack {
+  margin: 0;
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: 0.02em;
+  color: var(--fg-metadata);
+}
+
+.tech {
+  padding: calc(var(--grid) * 3) 0;
+  border-top: var(--hairline-w) solid var(--hairline);
+}
+
+.tech__category {
+  display: block;
+  margin-bottom: var(--grid);
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  text-transform: uppercase;
+  color: var(--fg-metadata);
+}
+
+.tech__items {
+  margin: 0;
+  font-size: var(--step-1);
+  line-height: 1.5;
+}
+
+.tech__note {
+  margin: var(--grid) 0 0;
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  color: var(--fg-metadata);
+}
+
+/* ------------------------------------------------------------------ */
+/* Malvin responsive                                                   */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1023px) {
+  /* Photo drops to its own row so the three information blocks keep width. */
+  .malvin__grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .block--photo {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 639px) {
+  .malvin__grid {
+    grid-template-columns: 1fr;
+  }
+  .block {
+    min-height: 180px;
+  }
+  .block--photo {
+    aspect-ratio: 1 / 1;
+  }
+  .overlay__panel {
+    max-height: 88vh;
+  }
+  .service {
+    grid-template-columns: 1fr;
+    gap: var(--grid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block__view {
+    transition: none;
+  }
+  .overlay__panel {
+    opacity: 1;
   }
 }

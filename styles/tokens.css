@@ -50,8 +50,18 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
 
+  /* ---- Blocks (Malvin) --------------------------------------------- */
+  --block-gap: clamp(10px, 1vw, 16px);
+  --block-pad: clamp(16px, 1.6vw, 26px);
+  --block-radius: 0px;
+  --hairline-w: 1px;
+  --section-gap: clamp(72px, 10vh, 140px);
+  --overlay-pad: clamp(24px, 3.2vw, 56px);
+  --overlay-max: 820px;
+
   /* ---- Layers ------------------------------------------------------ */
   --z-page: 1;
   --z-canvas: 2;
   --z-hero-hit: 3;
+  --z-overlay: 40;
 }

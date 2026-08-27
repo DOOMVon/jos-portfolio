@@ -1,6 +1,7 @@
-import { buildAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
+import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
+import { easeAlphaStep, springStep } from "./integrator";
+import { drawParticles } from "./renderer";
 import {
-  ATLAS_FONT_PX,
   DENSITY,
   FIELD_MIN_DWELL,
   HERO,
@@ -27,8 +28,6 @@ export interface EngineOptions {
   /** Returning visitor in the same session: mount straight into idle. */
   skipIntro?: boolean;
 }
-
-const BASE_SIZE = ATLAS_FONT_PX * 1.4;
 
 /**
  * The glyph engine.
@@ -99,7 +98,7 @@ export class GlyphEngine {
         .getPropertyValue("--font-utility")
         .trim() || "monospace";
 
-    this.atlas = buildAtlas(mono, fg, this.dpr);
+    this.atlas = getAtlas(mono, fg, this.dpr);
 
     this.enterPhase(this.opts.skipIntro ? "idle" : "loading");
     this.unsubscribe = subscribe(this.tick);
@@ -513,25 +512,12 @@ export class GlyphEngine {
 
   // ---------------------------------------------------------------- integrate
 
-  /** Critically damped spring towards (tx, ty). No allocation. */
   private integrate(dt: number, k: number, c: number): void {
-    const p = this.p;
-    for (let i = 0; i < p.count; i++) {
-      const ax = (p.tx[i] - p.x[i]) * k - p.vx[i] * c;
-      const ay = (p.ty[i] - p.y[i]) * k - p.vy[i] * c;
-      p.vx[i] += ax * dt;
-      p.vy[i] += ay * dt;
-      p.x[i] += p.vx[i] * dt;
-      p.y[i] += p.vy[i] * dt;
-    }
+    springStep(this.p, dt, k, c);
   }
 
   private easeAlpha(dt: number, rate: number): void {
-    const p = this.p;
-    const f = Math.min(1, dt * rate);
-    for (let i = 0; i < p.count; i++) {
-      p.alpha[i] += (p.targetAlpha[i] - p.alpha[i]) * f;
-    }
+    easeAlphaStep(this.p, dt, rate);
   }
 
   /**
@@ -558,48 +544,7 @@ export class GlyphEngine {
   private draw(): void {
     const { ctx, p, atlas } = this;
     if (!atlas) return;
-
     ctx.clearRect(0, 0, this.w, this.h);
-
-    const cell = atlas.cell;
-    const cols = atlas.cols;
-
-    for (let i = 0; i < p.count; i++) {
-      const a = p.alpha[i];
-      if (a <= 0.008) continue;
-
-      const g = p.glyph[i];
-      const sx = (g % cols) * cell;
-      const sy = ((g / cols) | 0) * cell;
-      const size = BASE_SIZE * p.scale[i];
-      const half = size / 2;
-
-      ctx.globalAlpha = a > 1 ? 1 : a;
-
-      const rot = p.rot[i];
-      if (rot > 0.002 || rot < -0.002) {
-        ctx.save();
-        ctx.translate(p.x[i], p.y[i]);
-        ctx.rotate(rot);
-        ctx.drawImage(atlas.canvas, sx, sy, cell, cell, -half, -half, size, size);
-        ctx.restore();
-      } else {
-        // The common case. Skipping the transform entirely costs nothing
-        // outside the collapse phase, where rotation is the point.
-        ctx.drawImage(
-          atlas.canvas,
-          sx,
-          sy,
-          cell,
-          cell,
-          p.x[i] - half,
-          p.y[i] - half,
-          size,
-          size
-        );
-      }
-    }
-
-    ctx.globalAlpha = 1;
+    drawParticles(ctx, atlas, p);
   }
 }

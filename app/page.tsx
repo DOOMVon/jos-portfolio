@@ -1,19 +1,26 @@
 import { Hero } from "@/components/hero/Hero";
 import { IntroSequence } from "@/components/intro/IntroSequence";
+import { MalvinSection } from "@/components/malvin/MalvinSection";
 import { Nav } from "@/components/nav/Nav";
 
 /**
- * Part 1 — landing page only.
+ * Landing page + Malvin section.
  *
- * The two-row grid (nav / hero) is the shell every later page will inherit,
- * so Works, Malvin, Blogs and Contact can be added as routes without
- * touching the intro or the glyph engine.
+ * The landing viewport keeps its two-row grid (nav / hero). Sections below
+ * it scroll in normally; the intro locks scrolling until it resolves so the
+ * sequence cannot be skipped past by accident.
  */
 export default function Home() {
   return (
-    <IntroSequence>
-      <Nav />
-      <Hero />
+    <IntroSequence
+      landing={
+        <>
+          <Nav />
+          <Hero />
+        </>
+      }
+    >
+      <MalvinSection />
     </IntroSequence>
   );
 }
