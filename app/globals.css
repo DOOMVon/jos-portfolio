@@ -1,0 +1,288 @@
+@import "../styles/tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+html {
+  background: var(--bg);
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden; /* landing page is a single viewport, no scroll yet */
+}
+
+::selection {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+:focus-visible {
+  outline: 1px solid var(--fg);
+  outline-offset: 4px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page shell                                                          */
+/* ------------------------------------------------------------------ */
+
+.page {
+  position: relative;
+  z-index: var(--z-page);
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: var(--nav-top) var(--margin) calc(var(--grid) * 4);
+}
+
+/*
+  During the intro the landing page is present in the DOM (the glyph engine
+  measures its real text nodes to build the reveal targets) but invisible.
+  Individual regions fade in as the particles land on them.
+*/
+.page[data-revealed="false"] .reveal-region {
+  opacity: 0;
+}
+
+.reveal-region {
+  opacity: 1;
+  transition: opacity var(--dur-reveal) var(--ease-out);
+}
+
+/* ------------------------------------------------------------------ */
+/* Navigation                                                          */
+/* ------------------------------------------------------------------ */
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--margin);
+  padding-bottom: calc(var(--grid) * 2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.nav__item {
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  font-weight: 500;
+  letter-spacing: var(--tracking-utility);
+  text-transform: uppercase;
+  color: var(--fg);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  white-space: pre; /* preserve advance width while scrambling */
+  transition: color var(--dur-fast) linear;
+}
+
+.nav__item[aria-current="page"] {
+  color: var(--fg);
+}
+
+.nav__item:not([aria-current="page"]) {
+  color: var(--fg-metadata);
+}
+
+.nav__item:hover,
+.nav__item:focus-visible {
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                               */
+/* ------------------------------------------------------------------ */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /*
+    Sketch: the quote sits in the upper-middle band and the bottom third is
+    left empty. Pulling the block up off centre is what creates that.
+  */
+  padding-bottom: 14vh;
+}
+
+.hero__quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--hero-size);
+  font-weight: 500;
+  line-height: var(--lh-hero);
+  letter-spacing: var(--tracking-hero);
+  cursor: default;
+}
+
+.hero__set {
+  display: block;
+}
+
+.hero__set--narrow {
+  display: none;
+}
+
+.hero__line {
+  display: block;
+  /*
+    Never wrap. The glyph engine rasterises each line as a single run to build
+    its mask, so a browser-inserted line break would put the particles
+    somewhere the real type is not.
+  */
+  white-space: nowrap;
+  transition: opacity 120ms linear;
+}
+
+/*
+  The rag narrows line by line, so the last and shortest line is pushed right
+  to balance the block instead of leaving a hole under it.
+*/
+.hero__line--2 {
+  padding-left: clamp(0px, 2vw, 32px);
+}
+
+.hero__line--3 {
+  padding-left: clamp(0px, 7vw, 112px);
+}
+
+.hero__quote[data-decomposed="true"] .hero__line {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Glyph canvas                                                        */
+/* ------------------------------------------------------------------ */
+
+.glyph-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-canvas);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The intro is the only moment the canvas accepts input (click to skip). */
+.glyph-canvas[data-interactive="true"] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.intro-skip {
+  position: fixed;
+  left: var(--margin);
+  bottom: calc(var(--grid) * 4);
+  z-index: var(--z-hero-hit);
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  letter-spacing: var(--tracking-utility);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: color var(--dur-fast) linear, opacity var(--dur-base) var(--ease-out);
+}
+
+.intro-skip:hover,
+.intro-skip:focus-visible {
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 1023px) {
+  .nav {
+    gap: calc(var(--grid) * 2);
+  }
+}
+
+@media (max-width: 639px) {
+  .nav {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: calc(var(--grid) * 2) calc(var(--grid) * 3);
+  }
+  .hero {
+    padding-bottom: 8vh;
+  }
+
+  /*
+    Narrow screens get six authored lines instead of three. Breaking the
+    punchline across "make it" / "happen." drops the longest line from 15
+    characters to 11, which buys roughly 30% more type size, and isolating
+    "happen." on its own line reads as a deliberate beat rather than a
+    fallback. The rag does the composition work here, so indents are dropped.
+  */
+  .hero__set--wide {
+    display: none;
+  }
+  .hero__set--narrow {
+    display: block;
+  }
+  .hero__quote {
+    font-size: clamp(1.75rem, 15.5vw, 4.5rem);
+  }
+  .hero__line--2,
+  .hero__line--3 {
+    padding-left: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced-motion intro                                                */
+/* ------------------------------------------------------------------ */
+
+.reduced-wordmark {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-canvas);
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 7vw, 6rem);
+  letter-spacing: -0.03em;
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion                                                      */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .reveal-region {
+    transition: opacity 200ms linear;
+  }
+}
