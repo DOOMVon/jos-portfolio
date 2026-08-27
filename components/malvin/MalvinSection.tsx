@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { InfoBlock } from "./InfoBlock";
 import { InfoOverlay } from "./InfoOverlay";
 import { PhotoBlock } from "./PhotoBlock";
+import { ScrambleText } from "./ScrambleText";
 import { BLOCKS, type Block } from "@/lib/malvin/content";
 
 interface OpenState {
@@ -44,12 +45,16 @@ export function MalvinSection() {
 
   return (
     <section className="malvin" id="malvin" aria-labelledby="malvin-heading">
+      {/* Each line decodes independently on hover. */}
       <header className="malvin__head">
-        <p className="malvin__greet">Hi, im</p>
-        <h2 className="malvin__title" id="malvin-heading">
-          Malvin Jonathan
-        </h2>
-        <p className="malvin__eyebrow">ABOUT ME</p>
+        <ScrambleText as="p" className="malvin__greet" text="Hi, im" />
+        <ScrambleText
+          as="h2"
+          id="malvin-heading"
+          className="malvin__title"
+          text="Malvin Jonathan"
+        />
+        <ScrambleText as="p" className="malvin__eyebrow" text="ABOUT ME" />
       </header>
 
       <div className="malvin__grid">
