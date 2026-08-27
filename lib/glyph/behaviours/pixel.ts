@@ -46,8 +46,10 @@ const DB16: Array<[number, number, number]> = [
 /** Light to heavy. Index maps to the cell's luminance. */
 const RAMP = ".:;+*oO#@";
 
-const CELL = 9;
-const RADIUS = 108;
+/* One step up from 9px: the cells now read as pixels at normal viewing
+   distance without tipping into a coarse filter. */
+const CELL = 12;
+const RADIUS = 124;
 
 export class PixelBehaviour implements GlyphBehaviour {
   private image: HTMLImageElement | null = null;

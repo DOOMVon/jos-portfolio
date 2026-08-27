@@ -15,6 +15,12 @@ import type { Block } from "@/lib/malvin/content";
  *
  * Closing reverses it: the text decomposes, the characters randomise, and the
  * field collapses back into the block's rectangle.
+ *
+ * The panel itself travels too. A FLIP transform maps the panel's final rect
+ * back onto the card that was clicked, then releases to identity, so the card
+ * geometry and its content transform together. Without it the characters
+ * would fly while the box simply appeared, and the two halves of the
+ * interaction would read as unrelated events.
  */
 export function InfoOverlay({
   block,
@@ -34,6 +40,36 @@ export function InfoOverlay({
   const rafRef = useRef<number>(0);
 
   const [revealed, setRevealed] = useState(reducedMotion);
+  const [flipped, setFlipped] = useState(false);
+
+  /**
+   * Transform that maps the panel's laid-out rect onto the originating card.
+   * Measured after layout, applied before paint, then released.
+   */
+  useEffect(() => {
+    if (reducedMotion) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const to = panel.getBoundingClientRect();
+    if (to.width < 1 || to.height < 1) return;
+
+    const sx = fromRect.width / to.width;
+    const sy = fromRect.height / to.height;
+    const dx = fromRect.left + fromRect.width / 2 - (to.left + to.width / 2);
+    const dy = fromRect.top + fromRect.height / 2 - (to.top + to.height / 2);
+
+    panel.style.transition = "none";
+    panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
+    const id = requestAnimationFrame(() => {
+      panel.style.transition = "";
+      panel.style.transform = "";
+      setFlipped(true);
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reducedMotion]);
 
   // Close on Escape as well as outside click: the panel takes focus, and a
   // keyboard user needs a way out that is not a mouse target.
@@ -113,13 +149,28 @@ export function InfoOverlay({
       return;
     }
     setRevealed(false);
+    setFlipped(false);
+
+    // Send the panel back to the card as the characters come apart, so the
+    // box and its contents arrive home together.
+    const panel = panelRef.current;
+    if (panel) {
+      const to = panel.getBoundingClientRect();
+      const sx = fromRect.width / to.width;
+      const sy = fromRect.height / to.height;
+      const dx = fromRect.left + fromRect.width / 2 - (to.left + to.width / 2);
+      const dy = fromRect.top + fromRect.height / 2 - (to.top + to.height / 2);
+      panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    }
+
     b.close(s, performance.now());
     s.run();
-  }, [onClosed, reducedMotion]);
+  }, [fromRect, onClosed, reducedMotion]);
 
   return (
     <div
       className="overlay"
+      data-flipped={flipped}
       onPointerDown={(event) => {
         // Only a click outside the panel closes it.
         if (panelRef.current?.contains(event.target as Node)) return;
@@ -132,6 +183,7 @@ export function InfoOverlay({
         ref={panelRef}
         className="overlay__panel"
         data-revealed={revealed}
+        data-flipped={flipped}
         role="dialog"
         aria-modal="true"
         aria-label={block.title}

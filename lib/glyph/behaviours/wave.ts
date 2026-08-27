@@ -67,7 +67,7 @@ export class WaveBehaviour implements GlyphBehaviour {
    * inverts locally as the wave crosses it, rather than a second text layer
    * floating above the effect.
    */
-  labelSource: (() => LabelPaint | null) | null = null;
+  labelSource: (() => LabelPaint[] | null) | null = null;
 
   /** 0..1 master gain, eased so entering and leaving are never abrupt. */
   private gain = 0;
@@ -247,8 +247,8 @@ export class WaveBehaviour implements GlyphBehaviour {
 
   paint(s: GlyphSurface): void {
     if (this.gain < 0.01) return;
-    const label = this.labelSource?.();
-    if (!label) return;
+    const lines = this.labelSource?.();
+    if (!lines || lines.length === 0) return;
 
     const ctx = s.ctx;
     const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
@@ -267,12 +267,14 @@ export class WaveBehaviour implements GlyphBehaviour {
       clip();
       ctx.clip();
       ctx.globalAlpha = this.gain;
-      ctx.fillStyle = label.color;
-      ctx.font = label.font;
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      if ("letterSpacing" in c) c.letterSpacing = label.letterSpacing;
-      ctx.fillText(label.text, label.x, label.baseline);
+      for (const line of lines) {
+        ctx.fillStyle = line.color;
+        ctx.font = line.font;
+        if ("letterSpacing" in c) c.letterSpacing = line.letterSpacing;
+        ctx.fillText(line.text, line.x, line.baseline);
+      }
       if ("letterSpacing" in c) c.letterSpacing = "0px";
       ctx.restore();
     };

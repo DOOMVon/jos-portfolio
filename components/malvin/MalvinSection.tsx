@@ -45,10 +45,11 @@ export function MalvinSection() {
   return (
     <section className="malvin" id="malvin" aria-labelledby="malvin-heading">
       <header className="malvin__head">
+        <p className="malvin__greet">Hi, im</p>
         <h2 className="malvin__title" id="malvin-heading">
-          Malvin
+          Malvin Jonathan
         </h2>
-        <p className="malvin__index">01 &mdash; ABOUT</p>
+        <p className="malvin__eyebrow">ABOUT ME</p>
       </header>
 
       <div className="malvin__grid">
@@ -57,6 +58,7 @@ export function MalvinSection() {
             key={block.id}
             block={block}
             reducedMotion={reducedMotion}
+            hidden={open?.block.id === block.id}
             onOpen={(rect) => setOpen({ block, rect })}
           />
         ))}

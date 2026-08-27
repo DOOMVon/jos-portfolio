@@ -308,29 +308,35 @@ body[data-intro="running"] {
   */
   position: relative;
   z-index: 3;
-  padding: var(--section-gap) var(--margin) var(--section-gap);
+  padding: var(--section-gap) var(--margin);
+  scroll-margin-top: calc(var(--grid) * 6);
 }
 
 .malvin__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding-bottom: calc(var(--grid) * 3);
-  margin-bottom: calc(var(--grid) * 3);
-  border-bottom: var(--hairline-w) solid var(--hairline);
+  margin-bottom: clamp(40px, 6vh, 90px);
+}
+
+
+.malvin__greet {
+  margin: 0 0 calc(var(--grid) * 1);
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 1.4vw, 1.3rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--fg);
 }
 
 .malvin__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 3.5rem);
+  font-size: clamp(2rem, 5.2vw, 4.6rem);
   font-weight: 500;
-  letter-spacing: var(--tracking-hero);
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
-.malvin__index {
-  margin: 0;
+.malvin__eyebrow {
+  margin: calc(var(--grid) * 2) 0 0;
   font-family: var(--font-utility);
   font-size: var(--step--1);
   letter-spacing: var(--tracking-utility);
@@ -338,45 +344,66 @@ body[data-intro="running"] {
 }
 
 /*
-  Four across, with the photo square: its column is sized to the row height
-  via aspect-ratio on the block itself, so the square stays square without
-  anyone hard-coding a pixel value.
+  Four equal columns. The previous rule mixed an `auto` column with a photo
+  sized by aspect-ratio and height:100%, which is circular -- the column asked
+  for intrinsic width, that width depended on the row height, and the photo
+  drove the row height. The browser resolved it by inflating the photo and
+  stretch dragged the cards to match. Equal columns plus aspect-ratio on the
+  cards removes the cycle entirely.
 */
 .malvin__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--block-gap);
-  align-items: stretch;
+  align-items: start;
+  /* Cap the measure. Without it the cards keep growing on very wide screens
+     and the composition loses the whitespace the reference depends on. */
+  max-width: 1280px;
+}
+
+.malvin__head {
+  max-width: 1280px;
 }
 
 .block {
   position: relative;
   overflow: hidden;
+  aspect-ratio: var(--card-ratio);
   border: var(--hairline-w) solid var(--fg);
   border-radius: var(--block-radius);
   background: var(--fg);
   color: var(--bg);
   padding: var(--block-pad);
   margin: 0;
-  min-height: clamp(260px, 34vh, 400px);
   text-align: left;
   font: inherit;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  /* The spaced frame. Outline is drawn outside the border box and is not
+     clipped by this element's own overflow, so it needs no extra markup. */
+  outline: var(--hairline-w) solid var(--frame);
+  outline-offset: var(--frame-gap);
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 .block--info {
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
+  display: block;
+}
+
+/* The card stands aside while its own overlay is the same object on screen. */
+.block--info[data-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.block--info:focus-visible {
+  outline-color: var(--fg);
+  box-shadow: 0 0 0 1px var(--fg) inset;
 }
 
 .block--photo {
   padding: 0;
-  aspect-ratio: 1 / 1;
-  height: 100%;
-  width: auto;
 }
 
 .block__canvas {
@@ -397,49 +424,74 @@ body[data-intro="running"] {
   user-select: none;
 }
 
-.block__label {
-  position: relative;
-  display: block;
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2.1vw, 2rem);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  margin-top: auto;
-  margin-bottom: auto;
-  white-space: pre;
-}
+/* ---- Card contents ------------------------------------------------- */
 
-.block__foot {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--grid);
+.card__index,
+.card__foot {
+  position: absolute;
   font-family: var(--font-utility);
   font-size: var(--step--1);
   letter-spacing: var(--tracking-utility);
-  text-transform: uppercase;
+  color: rgba(24, 24, 24, 0.5);
   white-space: pre;
 }
 
-.block__hint {
-  color: rgba(24, 24, 24, 0.55);
+.card__index {
+  top: var(--block-pad);
+  left: var(--block-pad);
 }
 
-.block__view {
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: opacity var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-out);
-  border-bottom: var(--hairline-w) solid currentColor;
-  padding-bottom: 2px;
+.card__foot {
+  left: 0;
+  right: 0;
+  bottom: var(--block-pad);
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px;
+  color: rgba(24, 24, 24, 0.72);
 }
 
-.block--info:hover .block__view,
-.block--info:focus-visible .block__view {
-  opacity: 1;
-  transform: translateX(0);
+.card__arrow {
+  transform: translate(0, 0);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.block--info:hover .card__arrow,
+.block--info:focus-visible .card__arrow {
+  transform: translate(2px, -2px);
+}
+
+/* Optically centred: the title block sits at the card's midpoint, and every
+   line inside it is centre-aligned regardless of how many there are. */
+.card__title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.card__title-line {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 1.9vw, 1.9rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  white-space: pre;
+}
+
+.card__rule {
+  display: block;
+  width: 34px;
+  height: var(--hairline-w);
+  margin-top: calc(var(--grid) * 2);
+  background: rgba(24, 24, 24, 0.45);
 }
 
 /* ------------------------------------------------------------------ */
@@ -453,7 +505,12 @@ body[data-intro="running"] {
   display: grid;
   place-items: center;
   padding: var(--margin);
-  background: rgba(24, 24, 24, 0.88);
+  background: rgba(24, 24, 24, 0);
+  transition: background var(--dur-base) var(--ease-out);
+}
+
+.overlay[data-flipped="true"] {
+  background: rgba(24, 24, 24, 0.9);
 }
 
 .overlay__canvas {
@@ -470,14 +527,32 @@ body[data-intro="running"] {
   max-height: 82vh;
   overflow-y: auto;
   padding: var(--overlay-pad);
-  border: var(--hairline-w) solid var(--hairline);
+  border: var(--hairline-w) solid var(--fg);
+  outline: var(--hairline-w) solid var(--frame);
+  outline-offset: var(--frame-gap);
   background: var(--bg);
+  transform-origin: center center;
+  will-change: transform;
+  /*
+    The panel travels from the card and back. Its own chrome fades with the
+    geometry, and the body text is held on a separate, later fade so nobody
+    reads type while it is still being scaled.
+  */
+  transition: transform 620ms var(--ease-out);
+}
+
+.overlay__panel > * {
   opacity: 0;
   transition: opacity var(--dur-base) var(--ease-out);
 }
 
-.overlay__panel[data-revealed="true"] {
+.overlay__panel[data-revealed="true"] > * {
   opacity: 1;
+}
+
+/* Closing: shorten the return so it matches the decomposition. */
+.overlay__panel[data-flipped="false"] {
+  transition: transform 520ms var(--ease-inout);
 }
 
 .overlay__eyebrow {
@@ -564,28 +639,30 @@ body[data-intro="running"] {
 /* Malvin responsive                                                   */
 /* ------------------------------------------------------------------ */
 
+/*
+  Tablet: two columns, and the cards turn landscape.
+
+  Two upright 3:4 cards across a 1023px viewport would each be ~460 wide and
+  ~614 tall -- most of the screen height, which is exactly the "stretched to
+  fill the viewport" problem this pass exists to remove. Flipping the ratio
+  keeps the footprint deliberate at every width.
+*/
 @media (max-width: 1023px) {
-  /* Photo drops to its own row so the three information blocks keep width. */
   .malvin__grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
-  .block--photo {
-    grid-column: 1 / -1;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
+  .block {
+    aspect-ratio: 4 / 3;
   }
 }
 
 @media (max-width: 639px) {
-  .malvin__grid {
-    grid-template-columns: 1fr;
-  }
-  .block {
-    min-height: 180px;
-  }
   .block--photo {
+    grid-column: 1 / -1;
     aspect-ratio: 1 / 1;
+  }
+  .overlay {
+    padding: var(--grid);
   }
   .overlay__panel {
     max-height: 88vh;
@@ -596,11 +673,22 @@ body[data-intro="running"] {
   }
 }
 
+@media (max-width: 379px) {
+  .malvin__grid {
+    grid-template-columns: 1fr;
+  }
+  .block {
+    aspect-ratio: 5 / 3;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .block__view {
+  .card__arrow,
+  .overlay__panel,
+  .overlay__panel > * {
     transition: none;
   }
-  .overlay__panel {
+  .overlay__panel > * {
     opacity: 1;
   }
 }

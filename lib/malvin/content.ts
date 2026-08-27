@@ -34,7 +34,15 @@ export type Entry = Paragraph | Service | TechGroup;
 
 export interface Block {
   id: BlockId;
+  /** Card index shown as a small registration mark. */
+  number: string;
   label: string;
+  /**
+   * The label as authored lines. Explicit rather than relying on CSS to wrap:
+   * the canvas repaints the label to invert it under the wave, and it can
+   * only line up with the DOM if both agree on where the breaks are.
+   */
+  labelLines: string[];
   /** Shown under the label in the block's resting state. */
   hint: string;
   title: string;
@@ -44,7 +52,9 @@ export interface Block {
 export const BLOCKS: Block[] = [
   {
     id: "desc",
+    number: "01",
     label: "DESC",
+    labelLines: ["DESC"],
     hint: "Who I am",
     title: "Description",
     entries: [
@@ -64,7 +74,9 @@ export const BLOCKS: Block[] = [
   },
   {
     id: "what",
+    number: "02",
     label: "WHAT I DO",
+    labelLines: ["WHAT", "I DO"],
     hint: "Services",
     title: "What I Do",
     entries: [
@@ -97,7 +109,9 @@ export const BLOCKS: Block[] = [
   },
   {
     id: "tech",
+    number: "03",
     label: "TECH",
+    labelLines: ["TECH"],
     hint: "Stack",
     title: "Tech",
     entries: [

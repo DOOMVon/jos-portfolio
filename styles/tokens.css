@@ -51,7 +51,16 @@
   --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
 
   /* ---- Blocks (Malvin) --------------------------------------------- */
-  --block-gap: clamp(10px, 1vw, 16px);
+  --block-gap: clamp(16px, 2vw, 30px);
+  /*
+    Card proportion. The reference sets the information cards as uprights a
+    little taller than wide; 3:4 matches it. Change this one value to retune
+    the whole grid -- nothing else hard-codes a card size.
+  */
+  --card-ratio: 3 / 4;
+  /* Spaced outline: gap between the card edge and its frame. */
+  --frame-gap: clamp(5px, 0.5vw, 9px);
+  --frame: rgba(245, 245, 240, 0.34);
   --block-pad: clamp(16px, 1.6vw, 26px);
   --block-radius: 0px;
   --hairline-w: 1px;

@@ -2,21 +2,27 @@
 
 import { useScramble } from "@/lib/scramble";
 
+/**
+ * `target` is an on-page anchor. Items without one have no destination yet;
+ * they keep their appearance and stay inert rather than leading nowhere.
+ */
 const ITEMS = [
-  { label: "HOME", href: "/", current: true },
-  { label: "MALVIN", href: "/malvin", current: false },
-  { label: "WORKS", href: "/works", current: false },
-  { label: "BLOGS", href: "/blogs", current: false },
-  { label: "CONTACT", href: "/contact", current: false },
+  { label: "HOME", href: "#top", target: "top", current: true },
+  { label: "MALVIN", href: "#malvin", target: "malvin", current: false },
+  { label: "WORKS", href: "/works", target: null, current: false },
+  { label: "BLOGS", href: "/blogs", target: null, current: false },
+  { label: "CONTACT", href: "/contact", target: null, current: false },
 ] as const;
 
 function NavItem({
   label,
   href,
+  target,
   current,
 }: {
   label: string;
   href: string;
+  target: string | null;
   current: boolean;
 }) {
   const { ref, start } = useScramble(label);
@@ -28,9 +34,17 @@ function NavItem({
       aria-current={current ? "page" : undefined}
       onPointerEnter={start}
       onFocus={start}
-      // Routes do not exist yet. Part 1 is the landing page only, so the
-      // links are inert rather than dead ends.
-      onClick={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.preventDefault();
+        if (!target) return; // no destination built yet
+        if (target === "top") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        document
+          .getElementById(target)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }}
     >
       {/*
         The scramble writes to this span. `data-glyph-target` marks it as a
