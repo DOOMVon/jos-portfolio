@@ -45,6 +45,58 @@ export class TrailBehaviour implements GlyphBehaviour {
     return this.alive > 0;
   }
 
+  /**
+   * A one-off scatter around a tile's frame.
+   *
+   * Used at the moment a tile settles into, or leaves, its selected state, so
+   * the change of state is carried by the same character material as
+   * everything else rather than by a bare scale transition. Particles are
+   * seeded straight into the buffer; the ageing pass already running takes
+   * care of the fade.
+   */
+  burst(
+    s: GlyphSurface,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    now: number,
+    count = 220
+  ): void {
+    const p = s.p;
+    if (!s.atlas) return;
+    if (!this.born || this.born.length !== p.capacity) this.layout(s);
+    const born = this.born!;
+
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % p.capacity;
+
+      // Along the frame, so the scatter reads as the tile's own edge coming
+      // apart rather than as a cloud dropped on top of it.
+      const t = Math.random();
+      const edge = Math.floor(Math.random() * 4);
+      const ex = edge === 0 || edge === 2 ? x + t * w : edge === 1 ? x + w : x;
+      const ey = edge === 1 || edge === 3 ? y + t * h : edge === 2 ? y + h : y;
+
+      const ang = Math.atan2(ey - (y + h / 2), ex - (x + w / 2));
+      const speed = 40 + Math.random() * 120;
+
+      p.x[i] = ex;
+      p.y[i] = ey;
+      p.vx[i] = Math.cos(ang) * speed;
+      p.vy[i] = Math.sin(ang) * speed;
+      p.rot[i] = 0;
+      p.scale[i] = 0.24 + Math.random() * 0.18;
+      p.alpha[i] = 0;
+      p.targetAlpha[i] = 0.4 + Math.random() * 0.5;
+      p.depth[i] = 0.25 + Math.random() * 0.5;
+      p.glyph[i] = glyphForDepth(s.atlas, p.depth[i], Math.random());
+      born[i] = now;
+    }
+    this.alive += count;
+  }
+
   layout(s: GlyphSurface): void {
     if (!this.born || this.born.length !== s.p.capacity) {
       this.born = new Float32Array(s.p.capacity);

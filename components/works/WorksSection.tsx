@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TrailBehaviour, type TrailSource } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { subscribe } from "@/lib/glyph/ticker";
+import { ScrambleText } from "@/components/common/ScrambleText";
 import { WORKS } from "@/lib/works/content";
 import { WorkDetail } from "./WorkDetail";
 
@@ -22,8 +23,14 @@ import { WorkDetail } from "./WorkDetail";
  * detail composition is open -- so scrolling never re-renders the tree.
  */
 
-/** Milliseconds of stillness before the detail composition opens. */
-const IDLE_MS = 3000;
+/**
+ * Milliseconds of stillness before the detail composition opens.
+ *
+ * The eased transitions either side of it are what stop this reading as a
+ * timer firing: the threshold is the moment the carousel decides the user has
+ * settled, not the moment something snaps.
+ */
+const IDLE_MS = 1500;
 /**
  * Scroll delta required to count as real movement.
  *
@@ -60,6 +67,8 @@ export function WorksSection() {
   const stackRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tileRefs = useRef<Array<HTMLElement | null>>([]);
+  const surfaceRef = useRef<GlyphSurface | null>(null);
+  const trailRef = useRef<TrailBehaviour | null>(null);
 
   const [selected, setSelected] = useState(0);
   const [detail, setDetail] = useState(false);
@@ -116,25 +125,32 @@ export function WorksSection() {
       if (intensity < 0.02) return null;
 
       const r = stage.getBoundingClientRect();
-      // Along the stack's diagonal, signed by travel direction.
+      // Purely horizontal now: the residue trails the direction the tiles
+      // actually travel, so it reads as displacement rather than weather.
       const sign = v > 0 ? 1 : -1;
-      const dx = -0.82 * sign;
-      const dy = -0.57 * sign;
 
       return {
-        x: r.width * 0.42,
+        x: r.width * 0.5,
         y: r.height * 0.5,
-        dx,
-        dy,
+        dx: -sign,
+        dy: 0,
         intensity,
-        spread: Math.min(r.width, r.height) * 0.42,
+        // Banded to roughly the tile's own height, so the trail stays
+        // localised around the moving stack instead of crossing the screen.
+        spread: Math.min(r.height * 0.42, 300),
       };
     };
 
     surface.mount();
     surface.setBehaviour(trail);
+    surfaceRef.current = surface;
+    trailRef.current = trail;
 
-    return () => surface.destroy();
+    return () => {
+      surface.destroy();
+      surfaceRef.current = null;
+      trailRef.current = null;
+    };
   }, [reducedMotion]);
 
   // ---- scroll listening --------------------------------------------------
@@ -217,12 +233,18 @@ export function WorksSection() {
         because the vertical budget is a fraction of the desktop one.
       */
       const narrow = w < 768;
-      const stepX = Math.min(w * (narrow ? 0.13 : 0.16), 190);
-      const stepY = Math.min(h * (narrow ? 0.06 : 0.12), 120);
+      const stepX = Math.min(w * (narrow ? 0.15 : 0.185), 210);
+      /*
+        Tier depth. Applied to the ABSOLUTE distance from the selected tile,
+        not the signed one: both sides step down away from the centre, so the
+        silhouette rises to an apex on the selected tile. That is what turns a
+        flat row into a tiered stack while the travel stays horizontal.
+      */
+      const tierY = Math.min(h * (narrow ? 0.035 : 0.055), 58);
 
-      const balance = (index - last / 2) * BALANCE;
-      const originX = balance * stepX;
-      const originY = balance * stepY;
+      // Horizontal counterweight only. The tiers are symmetric, so there is
+      // nothing vertical left to balance.
+      const originX = (index - last / 2) * BALANCE * stepX;
       const maxDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
 
       for (let i = 0; i < WORKS.length; i++) {
@@ -241,9 +263,9 @@ export function WorksSection() {
 
         // Depth falls off gently: a hard perspective would read as a 3D
         // gimmick rather than a stack of physical work.
-        const scale = 1 / (1 + ad * 0.17);
+        const scale = 1 / (1 + ad * 0.2);
         const x = originX + d * stepX;
-        const y = originY + d * stepY;
+        const y = ad * tierY;
 
         node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
         node.style.zIndex = String(200 - Math.round(ad * 20));
@@ -268,6 +290,33 @@ export function WorksSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, readScroll, reducedMotion]);
 
+  /*
+    Both directions of the selected transition are carried by the same
+    scatter: the tile's frame comes apart as it settles, and again as it
+    returns to the carousel. Without it the state change would be a bare
+    scale, which is the one thing the brief rules out.
+  */
+  useEffect(() => {
+    if (reducedMotion) return;
+    const surface = surfaceRef.current;
+    const trail = trailRef.current;
+    const stage = stageRef.current;
+    const tile = tileRefs.current[selectedRef.current];
+    if (!surface || !trail || !stage || !tile) return;
+
+    const s = stage.getBoundingClientRect();
+    const t = tile.getBoundingClientRect();
+    trail.burst(
+      surface,
+      t.left - s.left,
+      t.top - s.top,
+      t.width,
+      t.height,
+      performance.now()
+    );
+    surface.run();
+  }, [detail, reducedMotion]);
+
   const item = WORKS[selected];
 
   return (
@@ -280,12 +329,19 @@ export function WorksSection() {
     >
       <div className="works__stage" ref={stageRef} data-detail={detail}>
         <header className="works__head">
-          <h2 className="works__title" id="works-heading">
-            Works
-          </h2>
-          <p className="works__index">
-            {String(selected + 1).padStart(2, "0")} / {String(WORKS.length).padStart(2, "0")}
-          </p>
+          <ScrambleText
+            as="h2"
+            id="works-heading"
+            className="works__title"
+            text="Works"
+          />
+          <ScrambleText
+            as="p"
+            className="works__index"
+            text={`${String(selected + 1).padStart(2, "0")} / ${String(
+              WORKS.length
+            ).padStart(2, "0")}`}
+          />
         </header>
 
         <canvas ref={canvasRef} className="works__canvas" aria-hidden="true" />

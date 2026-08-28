@@ -795,8 +795,9 @@ body[data-intro="running"] {
 }
 
 .works__stage[data-detail="true"] .tile[data-selected="true"] {
-  /* Counter the group scale so the subject keeps its presence. */
-  transform: scale(1.16) !important;
+  /* Counter the group scale and then some: the selected tile is the hero
+     object of this section, so it grows rather than merely holding size. */
+  transform: scale(1.34) !important;
   transition: transform 700ms var(--ease-out);
 }
 

@@ -10,6 +10,11 @@ import type { WorkItem } from "@/lib/works/content";
  * Reuses the navigation's scramble: the line is written as noise and resolves
  * left to right into the real text. The text is real DOM throughout, so it is
  * selectable, readable to a screen reader, and present with JavaScript off.
+ *
+ * The same decode runs on hover, so these lines answer the cursor exactly as
+ * the navigation and the About heading do. The description paragraph is
+ * deliberately excluded: scrambling a block of running prose is noise, not
+ * interaction.
  */
 function Line({
   text,
@@ -31,7 +36,15 @@ function Line({
   }, [revealKey, enabled, start]);
 
   return (
-    <span ref={ref as React.RefObject<HTMLSpanElement>} className={className}>
+    <span
+      ref={ref as React.RefObject<HTMLSpanElement>}
+      className={className}
+      onPointerEnter={(event) => {
+        // Touch has no hover; a tap-to-scramble would fight scrolling.
+        if (event.pointerType === "touch" || !enabled) return;
+        start();
+      }}
+    >
       {text}
     </span>
   );
@@ -88,7 +101,13 @@ export function WorkDetail({
         </div>
         <div>
           <dt>ROLE</dt>
-          <dd>{item.role}</dd>
+          <dd>
+            <Line
+              text={item.role}
+              revealKey={revealKey}
+              enabled={open && !reducedMotion}
+            />
+          </dd>
         </div>
         <div>
           <dt>TEAM</dt>

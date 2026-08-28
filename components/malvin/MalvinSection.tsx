@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { InfoBlock } from "./InfoBlock";
 import { InfoOverlay } from "./InfoOverlay";
 import { PhotoBlock } from "./PhotoBlock";
-import { ScrambleText } from "./ScrambleText";
+import { ScrambleText } from "@/components/common/ScrambleText";
 import { BLOCKS, type Block } from "@/lib/malvin/content";
 
 interface OpenState {

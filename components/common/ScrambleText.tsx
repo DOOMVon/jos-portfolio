@@ -6,6 +6,8 @@ import { useScramble } from "@/lib/scramble";
 /**
  * Scramble-on-hover for a single line of display text.
  *
+ * Shared by the About heading, the Works title and the Works counter.
+ *
  * Wraps the same `useScramble` the navigation uses, so the decode behaviour,
  * timing and character set are shared rather than reimplemented -- one
  * interaction language across the page.
