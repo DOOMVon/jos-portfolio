@@ -16,12 +16,8 @@ import { WorksSection } from "@/components/works/WorksSection";
 export default function Home() {
   return (
     <IntroSequence
-      landing={
-        <>
-          <Nav />
-          <Hero />
-        </>
-      }
+      nav={<Nav />}
+      landing={<Hero />}
     >
       <MalvinSection />
       <WorksSection />

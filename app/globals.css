@@ -57,8 +57,14 @@ body[data-intro="running"] {
   z-index: var(--z-page);
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr;
-  padding: var(--nav-top) var(--margin) calc(var(--grid) * 4);
+  /*
+    The navigation is fixed, so it no longer occupies a row here. The top
+    padding absorbs exactly the space it used to take -- its own height plus
+    the offset it sits at -- which leaves the hero at the identical position
+    it had when the bar was in flow.
+  */
+  grid-template-rows: 1fr;
+  padding: calc(var(--nav-top) + var(--nav-h)) var(--margin) calc(var(--grid) * 4);
 }
 
 /*
@@ -66,7 +72,8 @@ body[data-intro="running"] {
   measures its real text nodes to build the reveal targets) but invisible.
   Individual regions fade in as the particles land on them.
 */
-.page[data-revealed="false"] .reveal-region {
+.page[data-revealed="false"] .reveal-region,
+.nav-host[data-revealed="false"] .reveal-region {
   opacity: 0;
 }
 
@@ -80,15 +87,37 @@ body[data-intro="running"] {
 /* ------------------------------------------------------------------ */
 
 .nav {
+  position: fixed;
+  top: var(--nav-top);
+  left: var(--margin);
+  right: var(--margin);
+  z-index: 60;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--margin);
   padding-bottom: calc(var(--grid) * 2);
-  border-bottom: 1px solid var(--hairline);
+  /* 0 assembled, 1 dispersed. Written by the nav each frame. */
+  --nav-decode: 0;
+  border-bottom: 1px solid
+    rgba(245, 245, 240, calc(0.14 * (1 - var(--nav-decode))));
 }
 
+.nav__glyphs {
+  position: absolute;
+  inset: -14px -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 28px);
+  pointer-events: none;
+}
+
+/*
+  Only the rendering changes with --nav-decode. The bar keeps its box and its
+  hit areas at every value, so the navigation is never somewhere the user has
+  to hunt for.
+*/
 .nav__item {
+  opacity: calc(1 - var(--nav-decode));
   font-family: var(--font-utility);
   font-size: var(--step--1);
   font-weight: 500;

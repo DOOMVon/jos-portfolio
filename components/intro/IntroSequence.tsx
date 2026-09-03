@@ -32,9 +32,18 @@ type Mount = "intro" | "idle" | "none";
  * out yet. Regions fade in as the particles arrive on them.
  */
 export function IntroSequence({
+  nav,
   landing,
   children,
 }: {
+  /**
+   * The navigation. Rendered outside .page because it is fixed and .page
+   * creates a stacking context at z-index 1 -- a fixed bar inside it would
+   * paint behind every section below, all of which sit at 3. It still shares
+   * the landing's reveal state and is still measured for the intro's targets,
+   * so nothing about Part 1's behaviour changes.
+   */
+  nav: React.ReactNode;
   /** The landing viewport. Measured by the engine to build reveal targets. */
   landing: React.ReactNode;
   /** Everything below the fold. Outside .page so it scrolls normally. */
@@ -42,6 +51,7 @@ export function IntroSequence({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlyphEngine | null>(null);
 
   const [status, setStatus] = useState<Status>("pending");
@@ -88,8 +98,12 @@ export function IntroSequence({
     if (!canvas || !page) return;
 
     const engine = new GlyphEngine(canvas, {
-      getRevealElements: () =>
-        Array.from(page.querySelectorAll<HTMLElement>("[data-glyph-target]")),
+      getRevealElements: () => [
+        ...Array.from(page.querySelectorAll<HTMLElement>("[data-glyph-target]")),
+        ...Array.from(
+          navRef.current?.querySelectorAll<HTMLElement>("[data-glyph-target]") ?? []
+        ),
+      ],
       getHeroElements: () =>
         Array.from(page.querySelectorAll<HTMLElement>("[data-glyph-hero]")),
       skipIntro: mount === "idle",
@@ -147,6 +161,11 @@ export function IntroSequence({
 
   return (
     <GlyphProvider value={api}>
+      {/* Same reveal gate as the landing, so the bar still fades up with it. */}
+      <div className="nav-host" data-revealed={revealed} ref={navRef}>
+        {nav}
+      </div>
+
       <div className="page" data-revealed={revealed} ref={pageRef}>
         {landing}
       </div>

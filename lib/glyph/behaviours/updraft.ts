@@ -31,8 +31,10 @@ const RATE = 150;
 const REACH = 260;
 /** How long the dissolve wavefront takes to cross the headline, ms. */
 const RUPTURE_MS = 900;
-/** How long fragments keep leaving after the front has passed, ms. */
-const RUPTURE_TAIL = 700;
+/** Pause at the scattered state before the field turns around, ms. */
+const HOLD_MS = 260;
+/** How long the reconstruction takes, ms. */
+const BUILD_MS = 1150;
 
 export class UpdraftBehaviour implements GlyphBehaviour {
   /** Live headline text nodes, in surface-local coordinates. */
@@ -56,8 +58,18 @@ export class UpdraftBehaviour implements GlyphBehaviour {
   private hot = false;
   private gain = 0;
 
-  /** Timestamp of the click, or -1. */
-  private ruptureAt = -1;
+  /**
+   * Stage of the click interaction.
+   *
+   * The fragments the dissolve throws off are the same ones the build brings
+   * back: at `hold` they are handed a target on the letterforms, and at
+   * `build` they fly to it. That is what makes the loop read as one physical
+   * event rather than a dissolve followed by an unrelated fade-in.
+   */
+  private stage: "idle" | "dissolve" | "hold" | "build" = "idle";
+  private stageAt = -1;
+  /** Target point index per particle during the build. */
+  private aim: Int32Array | null = null;
   /** 0..1, how far the dissolve front has travelled. Read by the section. */
   ruptureProgress = 0;
 
@@ -71,11 +83,13 @@ export class UpdraftBehaviour implements GlyphBehaviour {
 
   /** The headline breaking apart under a click. */
   rupture(now: number): void {
-    this.ruptureAt = now;
+    if (this.stage !== "idle") return;
+    this.stage = "dissolve";
+    this.stageAt = now;
   }
 
   isActive(): boolean {
-    return this.alive > 0 || this.hot || this.ruptureAt >= 0;
+    return this.alive > 0 || this.hot || this.stage !== "idle";
   }
 
   layout(s: GlyphSurface): void {
@@ -142,14 +156,65 @@ export class UpdraftBehaviour implements GlyphBehaviour {
 
     // Dissolve front: 0 at the top of the ink, 1 once it has crossed.
     let front = -1;
-    if (this.ruptureAt >= 0) {
-      const age = now - this.ruptureAt;
+    let build = -1;
+    const pts0 = this.points;
+
+    if (this.stage === "dissolve") {
+      const age = now - this.stageAt;
       front = Math.min(1, age / RUPTURE_MS);
       this.ruptureProgress = front;
-      if (age > RUPTURE_MS + RUPTURE_TAIL) {
-        this.ruptureAt = -1;
+      if (age >= RUPTURE_MS) {
+        this.stage = "hold";
+        this.stageAt = now;
+      }
+    } else if (this.stage === "hold") {
+      front = 1;
+      this.ruptureProgress = 1;
+      if (now - this.stageAt >= HOLD_MS) {
+        this.stage = "build";
+        this.stageAt = now;
+        // Hand every airborne character a place to return to.
+        if (pts0) {
+          if (!this.aim || this.aim.length !== p.capacity) {
+            this.aim = new Int32Array(p.capacity);
+          }
+          for (let i = 0; i < p.capacity; i++) {
+            this.aim[i] = (Math.random() * pts0.count) | 0;
+          }
+        }
+      }
+    } else if (this.stage === "build") {
+      build = Math.min(1, (now - this.stageAt) / BUILD_MS);
+      // The mask fills back from the top as the characters land.
+      this.ruptureProgress = 1 - build;
+      if (build >= 1) {
+        this.stage = "idle";
+        this.stageAt = -1;
         this.ruptureProgress = 0;
-        front = -1;
+        build = -1;
+      }
+    }
+
+    /*
+      Reconstruction. Rather than emitting anything new, the characters still
+      in the air are pulled onto the letterforms, and each one fades out only
+      once the rebuilt type has reached its row -- so the field hands the
+      shape back to the real text instead of both being visible at once.
+    */
+    if (build >= 0 && pts0 && this.aim) {
+      const k = 1 - Math.pow(1 - build, 3);
+      for (let i = 0; i < p.count; i++) {
+        if (p.alpha[i] <= 0.004 && p.targetAlpha[i] <= 0) continue;
+        const t = this.aim[i];
+        const tx = pts0.x[t];
+        const ty = pts0.y[t];
+        // Critically damped pull, stiffening as the build progresses.
+        const stiff = 26 + k * 90;
+        p.vx[i] += (tx - p.x[i]) * stiff * dt;
+        p.vy[i] += (ty - p.y[i]) * stiff * dt;
+        p.vx[i] *= Math.pow(0.02, dt);
+        p.vy[i] *= Math.pow(0.02, dt);
+        p.targetAlpha[i] = build > pts0.ny[t] + 0.06 ? 0 : 0.75;
       }
     }
 
@@ -231,7 +296,7 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     for (let i = 0; i < p.count; i++) {
       if (p.alpha[i] <= 0.004 && p.targetAlpha[i] <= 0) continue;
 
-      const age = (now - born[i]) / LIFE;
+      const age = (now - born[i]) / (build >= 0 ? LIFE * 4 : LIFE);
       if (age >= 1) {
         p.targetAlpha[i] = 0;
         p.alpha[i] = 0;
@@ -241,11 +306,14 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       p.x[i] += p.vx[i] * dt;
       p.y[i] += p.vy[i] * dt;
       p.rot[i] += p.vrot[i] * dt;
-      // Lateral drift bleeds off faster than the climb, so characters fan out
-      // near the letterforms and straighten as they rise.
-      p.vx[i] *= Math.pow(0.25, dt);
-      p.vy[i] *= Math.pow(0.55, dt);
-      p.targetAlpha[i] *= Math.pow(0.35, dt);
+
+      if (build < 0) {
+        // Lateral drift bleeds off faster than the climb, so characters fan
+        // out near the letterforms and straighten as they rise.
+        p.vx[i] *= Math.pow(0.25, dt);
+        p.vy[i] *= Math.pow(0.55, dt);
+        p.targetAlpha[i] *= Math.pow(0.35, dt);
+      }
       alive++;
     }
 

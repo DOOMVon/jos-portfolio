@@ -113,16 +113,24 @@ export function ContactsSection() {
       are released. Written straight to style, never through React state.
     */
     let raf = 0;
+    let idleFrames = 0;
     const follow = () => {
       headline.style.setProperty("--rupture", String(d.ruptureProgress));
-      if (d.ruptureProgress > 0) {
-        raf = requestAnimationFrame(follow);
-      } else {
+      /*
+        Keep following through the hold, where progress sits at 1, and the
+        build, where it walks back to 0. Stopping the moment progress is
+        falsy would freeze the mask mid-cycle and the type would never come
+        back.
+      */
+      idleFrames = d.ruptureProgress <= 0 ? idleFrames + 1 : 0;
+      if (idleFrames > 4) {
         headline.style.setProperty("--rupture", "0");
-        cancelAnimationFrame(raf);
+        return;
       }
+      raf = requestAnimationFrame(follow);
     };
     raf = requestAnimationFrame(follow);
+    void raf;
   }, []);
 
   return (

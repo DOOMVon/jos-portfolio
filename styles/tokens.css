@@ -41,6 +41,12 @@
   --grid: 8px;
   --margin: clamp(20px, 4vw, 56px);
   --nav-top: clamp(20px, 3vw, 34px);
+  /*
+    The navigation bar's own height, expressed from its parts so a fixed bar
+    can be compensated exactly: one line of utility type, its padding, and
+    its rule. Used by .page to reproduce the landing grid it always had.
+  */
+  --nav-h: calc(var(--step--1) * 1.45 + var(--grid) * 2 + var(--hairline-w));
 
   /* ---- Motion ------------------------------------------------------ */
   --dur-fast: 180ms;
