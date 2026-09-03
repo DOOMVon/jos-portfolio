@@ -4,29 +4,14 @@ import { useCallback, useEffect, useRef } from "react";
 import { useScramble } from "@/lib/scramble";
 import type { Page } from "@/lib/blogs/content";
 
-/**
- * One notebook page.
- *
- * Class prefix is `bpage`, deliberately not `page`: the landing viewport is
- * already `.page`, and a notebook rule declared later in the stylesheet
- * silently repainted the whole landing page light. Same-named classes across
- * unrelated sections is the bug, so the name is scoped here.
- *
- * The written content is real DOM text sitting on ruled lines. Above it is a
- * canvas the visitor can draw on with the left button and erase with the
- * right.
- *
- * Strokes live in a Map owned by the section and keyed by page id, and every
- * point is stored in normalised 0..1 coordinates. That is what makes drawings
- * survive page turns and window resizes: the page can be unmounted, remounted
- * at a different size, and its marks redraw in the right place.
- */
+/*
+  Class prefix is `bpage`, deliberately not `page`: the landing viewport is already `.page`,
+  and a notebook rule declared later in the stylesheet silently repainted the whole landing page light.
+*/
 
 export interface Stroke {
-  /** Flat [x0, y0, x1, y1, ...] in 0..1 of the page box. */
   points: number[];
   erase: boolean;
-  /** Line width as a fraction of page width, so it scales with the page. */
   width: number;
 }
 
@@ -60,7 +45,6 @@ export function BookPage({
 }: {
   page: Page;
   strokes: StrokeStore;
-  /** False while the book is turning, opening or closing. */
   drawable: boolean;
   onDrawStart: () => void;
   onDrawEnd: () => void;
@@ -108,7 +92,6 @@ export function BookPage({
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      // A single tap should still leave a mark.
       if (stroke.points.length === 2) {
         ctx.lineTo(
           stroke.points[0] * rect.width + 0.01,
@@ -137,8 +120,6 @@ export function BookPage({
   };
 
   const down = (event: React.PointerEvent) => {
-    // Touch scrolls the book; only a mouse or pen draws, so a swipe can never
-    // be mistaken for a pencil stroke.
     if (!drawable || event.pointerType === "touch") return;
     if (event.button !== 0 && event.button !== 2) return;
 
@@ -170,7 +151,6 @@ export function BookPage({
     const at = toLocal(event);
     if (!at) return;
 
-    // Skip points that have barely moved: they add nothing and cost redraws.
     const n = stroke.points.length;
     const dx = at[0] - stroke.points[n - 2];
     const dy = at[1] - stroke.points[n - 1];

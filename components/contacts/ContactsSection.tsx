@@ -6,17 +6,6 @@ import { GlyphSurface } from "@/lib/glyph/surface";
 import { ContactLanyard } from "./ContactLanyard";
 import { SocialLinks } from "./SocialLinks";
 
-/**
- * Contacts.
- *
- * The closing section. The headline repeats the wordmark the intro assembles,
- * so the site ends on the words it began with, and the same character
- * material rises off it on hover.
- *
- * No scroll ownership here: this is an ordinary block in the page flow. After
- * three sections that each take over scrolling, the ending should simply be
- * a page you arrive at.
- */
 export function ContactsSection() {
   const stageRef = useRef<HTMLDivElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
@@ -60,7 +49,6 @@ export function ContactsSection() {
     surfaceRef.current = surface;
     draftRef.current = draft;
 
-    // The sampled ink is tied to layout, so it is thrown away when the
     // headline moves rather than being resampled every frame.
     const invalidate = () => draft.invalidate();
     const observer = new ResizeObserver(invalidate);
@@ -106,22 +94,10 @@ export function ContactsSection() {
     d.rupture(performance.now());
     s.run();
 
-    /*
-      Mirror the dissolve front onto the real type. The behaviour owns the
-      progress; this just publishes it as a CSS variable driving the mask, so
-      the DOM letterforms erase from the top at exactly the rate the glyphs
-      are released. Written straight to style, never through React state.
-    */
     let raf = 0;
     let idleFrames = 0;
     const follow = () => {
       headline.style.setProperty("--rupture", String(d.ruptureProgress));
-      /*
-        Keep following through the hold, where progress sits at 1, and the
-        build, where it walks back to 0. Stopping the moment progress is
-        falsy would freeze the mask mid-cycle and the type would never come
-        back.
-      */
       idleFrames = d.ruptureProgress <= 0 ? idleFrames + 1 : 0;
       if (idleFrames > 4) {
         headline.style.setProperty("--rupture", "0");

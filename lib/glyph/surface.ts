@@ -4,45 +4,24 @@ import { createParticles, type ParticleBuffer } from "./particles";
 import { drawParticles } from "./renderer";
 import { subscribe } from "./ticker";
 
-/**
- * A canvas bound to its own particle buffer and one pluggable behaviour.
- *
- * The intro engine owns the whole viewport and runs a phase machine, which is
- * right for a sequence that happens once. Everything in the Malvin section is
- * the opposite shape: many small independent fields that start and stop on
- * pointer input, several of which can be live at the same time. That is what
- * this is for.
- *
- * Both sit on the same primitives -- atlas, particle buffer, integrator,
- * renderer, ticker -- so the material is literally the same, not merely
- * similar.
- *
- * A surface subscribes to the shared ticker only while its behaviour reports
- * itself active, so four idle blocks cost nothing per frame.
- */
+/*
+  Both sit on the same primitives -- atlas, particle buffer, integrator,
+  renderer, ticker -- so the material is literally the same, not merely similar.
+*/
 
 export interface GlyphBehaviour {
-  /** Called on mount and whenever the surface resizes. */
   layout?(surface: GlyphSurface): void;
-  /** Called once per frame while running. */
   update(surface: GlyphSurface, dt: number, now: number): void;
-  /**
-   * Return false when there is nothing left to animate. The surface then
-   * clears itself and unsubscribes until something wakes it.
-   */
   isActive(surface: GlyphSurface): boolean;
-  /** Optional painting beneath the particles, e.g. the wave's own body. */
   prePaint?(surface: GlyphSurface): void;
   /** Optional custom painting after the particles are blitted. */
   paint?(surface: GlyphSurface): void;
 }
 
 export interface SurfaceOptions {
-  /** Maximum particles this surface will ever hold. */
   capacity: number;
-  /** Ink colour for the atlas, e.g. the page background for a light block. */
+  /** Ink colour for the atlas, e.g. */
   color: string;
-  /** CSS custom property naming the font stack. */
   fontVar?: string;
 }
 
@@ -53,12 +32,10 @@ export class GlyphSurface {
 
   atlas: GlyphAtlas | null = null;
 
-  /** CSS pixel size of the surface. */
   w = 0;
   h = 0;
   dpr = 1;
 
-  /** Pointer position in surface-local CSS px, and whether it is inside. */
   px = -9999;
   py = -9999;
   pointerInside = false;
@@ -108,7 +85,6 @@ export class GlyphSurface {
     if (behaviour?.layout) behaviour.layout(this);
   }
 
-  /** Wake the surface. Idempotent. */
   run(): void {
     if (this.destroyed || this.unsubscribe || !this.behaviour) return;
     this.unsubscribe = subscribe(this.tick);

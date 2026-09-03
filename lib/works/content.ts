@@ -1,15 +1,3 @@
-/**
- * Works data.
- *
- * The single source for everything the Works section renders. The carousel,
- * the depth maths, the selected state and the detail panel all read from
- * here, so replacing these placeholders with real projects is a content edit
- * and never a layout or interaction change.
- *
- * Every field below is placeholder. Swap the strings and the image paths;
- * nothing in components/works needs to be touched.
- */
-
 export type WorkCategory =
   | "PROJECTS"
   | "ACHIEVEMENT"
@@ -24,15 +12,12 @@ export interface WorkItem {
   id: string;
   title: string;
   description: string;
-  /** Display string, e.g. "2025 — 2026". */
   duration: string;
   category: WorkCategory;
   role: string;
   team: WorkTeam;
   link: { kind: LinkKind; href: string } | null;
-  /** Path under /public. */
   image: string;
-  /** Alt text. Real content, not decoration, so it stays in the data. */
   imageAlt: string;
 }
 
@@ -117,7 +102,6 @@ export const WORKS: WorkItem[] = [
   },
 ];
 
-/** Suffix shown after a link label. */
 export const LINK_LABEL: Record<LinkKind, string> = {
   PROTOTYPE: "PROTOTYPE",
   DOCUMENTATION: "DOCUMENTATION",

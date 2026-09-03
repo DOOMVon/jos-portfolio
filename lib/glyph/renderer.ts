@@ -5,16 +5,7 @@ import type { ParticleBuffer } from "./particles";
 /** CSS px width of one atlas cell drawn at scale 1. */
 export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
 
-/**
- * Blit every live particle from the atlas.
- *
- * Lifted verbatim from the intro engine so the landing page renders
- * identically, and so the Malvin surfaces share one drawing path rather than
- * each writing its own loop with slightly different rounding.
- *
- * The caller owns clearing: a fullscreen surface clears everything, a block
- * surface clears only its own canvas.
- */
+/** Blit every live particle from the atlas. */
 export function drawParticles(
   ctx: CanvasRenderingContext2D,
   atlas: GlyphAtlas,
@@ -43,8 +34,6 @@ export function drawParticles(
       ctx.drawImage(atlas.canvas, sx, sy, cell, cell, -half, -half, size, size);
       ctx.restore();
     } else {
-      // The common case. Skipping the transform entirely costs nothing
-      // outside phases where rotation is the point.
       ctx.drawImage(
         atlas.canvas,
         sx,

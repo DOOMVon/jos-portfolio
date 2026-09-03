@@ -1,19 +1,9 @@
-/**
- * Blog content.
- *
- * Presentation is entirely separate: the book, the page turn, the drawing
- * layer and the scroll model all read from this array. Adding a post is an
- * edit here and nothing else -- pages are paginated automatically and the
- * section's scroll length grows to match.
- */
-
 export interface BlogPost {
   id: string;
   title: string;
   date?: string;
   category?: string;
   excerpt?: string;
-  /** Body paragraphs. Kept as an array so pages can lay them out on rules. */
   content?: string[];
 }
 
@@ -63,16 +53,11 @@ export const POSTS: BlogPost[] = [
   },
 ];
 
-/** A single leaf side. The intro is a page like any other. */
 export type Page =
   | { kind: "intro"; id: string }
   | { kind: "post"; id: string; post: BlogPost; index: number }
   | { kind: "blank"; id: string };
 
-/**
- * Paginate. One post per page, an intro page first, padded to an even count
- * so every leaf has two sides and the last spread is never half-empty.
- */
 export function paginate(posts: BlogPost[]): Page[] {
   const pages: Page[] = [{ kind: "intro", id: "intro" }];
   posts.forEach((post, i) => {
@@ -85,5 +70,4 @@ export function paginate(posts: BlogPost[]): Page[] {
 }
 
 export const PAGES = paginate(POSTS);
-/** Number of two-page spreads. */
 export const SPREADS = PAGES.length / 2;

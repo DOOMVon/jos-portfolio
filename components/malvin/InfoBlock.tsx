@@ -6,16 +6,6 @@ import { GlyphSurface } from "@/lib/glyph/surface";
 import { useScramble } from "@/lib/scramble";
 import type { Block } from "@/lib/malvin/content";
 
-/**
- * One information card.
- *
- * The title is real DOM text in the dark ink, optically centred in the card.
- * The canvas sits above it and draws the wave, plus a light repaint of the
- * same lines clipped to the disturbed region, so the title inverts under the
- * wave instead of being covered by it.
- */
-
-/** One title line. Its own component so each line carries its own scramble. */
 function TitleLine({
   text,
   register,
@@ -46,7 +36,6 @@ export function InfoBlock({
   block: Block;
   onOpen: (rect: DOMRect) => void;
   reducedMotion: boolean;
-  /** True while this card's overlay is open, so the card can stand aside. */
   hidden: boolean;
 }) {
   const rootRef = useRef<HTMLButtonElement>(null);
@@ -79,8 +68,6 @@ export function InfoBlock({
       getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
       "#f5f5f0";
 
-    // Light ink. The wave floods the card to the page's dark background, so
-    // the characters riding it are light-on-dark: the landing page's material.
     const surface = new GlyphSurface(canvas, { capacity: 1400, color: fg });
     const wave = new WaveBehaviour();
     wave.bodyColor = bg;
@@ -99,8 +86,6 @@ export function InfoBlock({
         if (rect.width < 1) continue;
 
         out.push({
-          // Live text: the line is scrambling on hover, and painting the
-          // resolved word over scrambled DOM would show two labels at once.
           text: node.textContent ?? "",
           font: `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`,
           x: rect.left - base.left,

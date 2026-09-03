@@ -1,20 +1,15 @@
 import { ATLAS_FONT_PX, ATLAS_WEIGHTS, CHARSET } from "./config";
 
-/**
- * A pre-rendered grid of every glyph at every weight.
- *
- * Blitting a sub-rect of one bitmap with drawImage is roughly 4x faster than
- * calling fillText per particle, and it removes text shaping from the frame
- * entirely. Uniform cells are possible because the utility face is monospaced.
- */
+/*
+  Blitting a sub-rect of one bitmap with drawImage is roughly 4x faster
+  than calling fillText per particle, and it removes text shaping from the frame entirely.
+*/
 export interface GlyphAtlas {
   canvas: HTMLCanvasElement;
-  /** Cell size in device pixels. */
   cell: number;
   cols: number;
   /** Total number of cells: CHARSET.length * ATLAS_WEIGHTS.length. */
   entries: number;
-  /** Cells belonging to one weight, i.e. CHARSET.length. */
   perWeight: number;
   dpr: number;
 }
@@ -54,20 +49,7 @@ export function buildAtlas(
   return { canvas, cell, cols, entries, perWeight, dpr };
 }
 
-/**
- * Pick a glyph whose visual density matches `depth`.
- * CHARSET is ordered light to heavy, so depth maps almost directly onto it.
- * `spread` widens the window so a region never reads as a single repeated
- * character.
- */
-/**
- * Cached atlases, keyed by font stack, colour and DPR.
- *
- * The landing page needs light glyphs on the dark page; the Malvin blocks
- * need dark glyphs on their light fill. Both are the same grid rendered in a
- * different ink, so they are built once each and shared by every surface
- * rather than rebuilt per component.
- */
+/** Cached atlases, keyed by font stack, colour and DPR. */
 const cache = new Map<string, GlyphAtlas>();
 
 export function getAtlas(
@@ -90,17 +72,11 @@ export function glyphForDepth(
   random: number,
   spread = 0.22
 ): number {
-  // Curved rather than linear: a linear map sends too much of the field into
-  // the heavy end of the charset and the composition reads as alphabet soup
-  // instead of typographic texture.
   const t = Math.pow(clamp01(depth + (random - 0.5) * 2 * spread), 1.25);
   const char = Math.min(
     atlas.perWeight - 1,
     Math.floor(t * atlas.perWeight)
   );
-  // Heavier glyphs get the bolder weight more often. This is what makes a
-  // `G` read as denser material than an `i` without switching the whole
-  // composition's font.
   const weight = random < 0.35 + depth * 0.45 ? 1 : 0;
   return weight * atlas.perWeight + char;
 }

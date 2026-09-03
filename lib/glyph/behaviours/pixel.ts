@@ -1,29 +1,12 @@
 import { smoothFalloff } from "../integrator";
 import type { GlyphBehaviour, GlyphSurface } from "../surface";
 
-/**
- * The portrait, reconstructed around the cursor as character pixels.
- *
- * The photograph sits underneath in greyscale. This paints over a disc around
- * the pointer, reading the original pixels, quantising them through a
- * DB16-derived palette and drawing each cell as a character whose visual
- * density tracks that cell's luminance. Dense glyphs carry bright cells,
- * sparse ones carry dark cells, so the tonal structure survives the
- * quantisation and the face stays recognisable.
- *
- * This is the one place on the site where colour exists. It is drawn with
- * fillText rather than from the shared atlas because the atlas is single-ink
- * by design, and tinting per cell would mean one atlas per palette entry.
- *
- * The user should read pixel art first and characters second. That ordering
- * is why each cell is filled with its quantised colour and the glyph is then
- * drawn *inside* that block in a shifted shade of the same colour: the
- * character becomes grain within a pixel rather than a letter sitting on top
- * of the photo. Drawing glyphs alone reads as ASCII art, which the brief
- * explicitly rules out.
- */
+/*
+  The one place on the site with colour. Drawn with fillText rather than from
+  the shared atlas: the atlas is single-ink by design, and tinting per cell
+  would mean one atlas per palette entry.
+*/
 
-/** DB16 (DawnBringer 16), the reference palette for the treatment. */
 const DB16: Array<[number, number, number]> = [
   [20, 12, 28],
   [68, 36, 52],
@@ -43,11 +26,8 @@ const DB16: Array<[number, number, number]> = [
   [222, 238, 214],
 ];
 
-/** Light to heavy. Index maps to the cell's luminance. */
 const RAMP = ".:;+*oO#@";
 
-/* One step up from 9px: the cells now read as pixels at normal viewing
-   distance without tipping into a coarse filter. */
 const CELL = 12;
 const RADIUS = 124;
 
@@ -57,11 +37,9 @@ export class PixelBehaviour implements GlyphBehaviour {
   private sampleW = 0;
   private sampleH = 0;
 
-  /** 0..1 presence of the effect, eased so it dissolves rather than cuts. */
   private gain = 0;
   private wanted = 0;
 
-  /** Latched pointer, so the region eases out from where it left. */
   private cx = 0;
   private cy = 0;
 
@@ -86,11 +64,10 @@ export class PixelBehaviour implements GlyphBehaviour {
     this.buildSample();
   }
 
-  /**
-   * Rasterise the photo once at roughly one pixel per cell. Reading a small
-   * ImageData beats sampling the full-resolution bitmap every frame, and the
-   * cell grid is the only resolution this effect can actually show.
-   */
+  /*
+    Reading a small ImageData beats sampling the full-resolution bitmap every frame,
+    and the cell grid is the only resolution this effect can actually show.
+  */
   private buildSample(): void {
     const img = this.image;
     if (!img || !img.complete || img.naturalWidth === 0) return;
@@ -117,7 +94,6 @@ export class PixelBehaviour implements GlyphBehaviour {
       this.cx = s.px;
       this.cy = s.py;
     }
-    // This behaviour paints directly; no particles are used.
     s.p.count = 0;
   }
 
@@ -150,7 +126,6 @@ export class PixelBehaviour implements GlyphBehaviour {
         const falloff = smoothFalloff(Math.hypot(x - this.cx, y - this.cy), radius);
         if (falloff <= 0.02) continue;
 
-        // Map surface position to the sampled bitmap.
         const sx = Math.min(this.sampleW - 1, ((x / s.w) * this.sampleW) | 0);
         const sy = Math.min(this.sampleH - 1, ((y / s.h) * this.sampleH) | 0);
         const idx = (sy * this.sampleW + sx) * 4;
@@ -165,13 +140,10 @@ export class PixelBehaviour implements GlyphBehaviour {
 
         const a = falloff * this.gain;
 
-        // The pixel itself.
         ctx.globalAlpha = a;
         ctx.fillStyle = `rgb(${pr},${pg},${pb})`;
         ctx.fillRect(gx * CELL, gy * CELL, CELL + 0.5, CELL + 0.5);
 
-        // Grain inside the pixel: the same colour pushed away from mid grey,
-        // so the character is felt as texture rather than read as a letter.
         const k = lum > 0.5 ? 0.68 : 1.42;
         ctx.globalAlpha = a * 0.55;
         ctx.fillStyle = `rgb(${clamp8(pr * k)},${clamp8(pg * k)},${clamp8(pb * k)})`;
@@ -184,33 +156,19 @@ export class PixelBehaviour implements GlyphBehaviour {
   }
 }
 
-/**
- * Nearest DB16 entry by squared distance in RGB.
- *
- * Deliberately not perceptual: DB16 is a small hand-picked palette, and
- * plain RGB distance keeps the original colour relationships -- the blue
- * jacket stays blue against a neutral ground -- which matters more here than
- * strict perceptual accuracy.
- */
 function clamp8(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v | 0;
 }
 
-/** Chroma as plain max-min. Enough to tell neutral from saturated. */
+/** Chroma as plain max-min. */
 function chroma(r: number, g: number, b: number): number {
   return Math.max(r, g, b) - Math.min(r, g, b);
 }
 
-/**
- * Weight on the saturation mismatch term.
- *
- * Straight RGB distance is wrong here because DB16 has no neutral light
- * grey: a plain grey backdrop lands on the palette's tan and the whole
- * background turns warm. Penalising chroma mismatch pushes desaturated
- * source pixels onto desaturated palette entries and keeps saturated ones
- * saturated, which is what carries the photograph's colour relationships
- * through the quantisation.
- */
+/*
+  Straight RGB distance is wrong here because DB16 has no neutral light grey: a plain
+  grey backdrop lands on the palette's tan and the whole background turns warm. Penalising chroma mismatch pushes...
+*/
 const CHROMA_WEIGHT = 3;
 
 function nearest(r: number, g: number, b: number): [number, number, number] {

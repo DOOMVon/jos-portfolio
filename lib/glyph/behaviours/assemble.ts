@@ -3,17 +3,6 @@ import { easeAlphaStep, springStep } from "../integrator";
 import { sampleElements } from "../targets/textMask";
 import type { GlyphBehaviour, GlyphSurface } from "../surface";
 
-/**
- * The information textbox, assembled from characters and taken apart again.
- *
- * This is the landing page's reveal used a second time, which is the point:
- * the overlay is not a modal that fades, it is the same material rearranging.
- * Particles are sampled from the real overlay text with the same grid
- * sampler, spring in from the block that was clicked, and dissolve as the DOM
- * text takes over. Closing runs the same path backwards, collapsing the
- * characters into the block's footprint.
- */
-
 export type AssembleState = "idle" | "opening" | "open" | "closing";
 
 const OPEN_MS = 620;
@@ -25,13 +14,11 @@ const C = 24.5;
 export class AssembleBehaviour implements GlyphBehaviour {
   state: AssembleState = "idle";
 
-  /** Rect of the originating block, in surface-local CSS px. */
   private from = { x: 0, y: 0, w: 0, h: 0 };
   private started = 0;
   private targets: { x: Float32Array; y: Float32Array; count: number } | null =
     null;
 
-  /** 0..1, how far the DOM text should be faded up. */
   textReveal = 0;
 
   isActive(): boolean {
@@ -47,8 +34,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
       springStep(p, dt, K, C);
       this.churn(s, now, 1 - t);
 
-      // Text comes up once the characters have mostly landed, so the reader
-      // never sees a half-assembled sentence competing with real type.
       this.textReveal = t < 0.45 ? 0 : (t - 0.45) / 0.55;
       const fade = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
       for (let i = 0; i < p.count; i++) p.targetAlpha[i] = Math.max(0, fade);
@@ -64,13 +49,11 @@ export class AssembleBehaviour implements GlyphBehaviour {
 
     if (this.state === "closing") {
       const t = Math.min(1, elapsed / CLOSE_MS);
-      // Text decomposes first, then the characters collapse into the block.
       this.textReveal = Math.max(0, 1 - t / 0.3);
 
       if (t > 0.28) {
         const k = (t - 0.28) / 0.72;
         for (let i = 0; i < p.count; i++) {
-          // Converge on the block footprint.
           p.tx[i] = this.from.x + p.seed[i] * this.from.w;
           p.ty[i] = this.from.y + ((p.seed[i] * 97.13) % 1) * this.from.h;
           p.targetAlpha[i] = Math.max(0, 1 - k);
@@ -89,10 +72,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
     }
   }
 
-  /**
-   * Glyph churn, strongest while the characters are unresolved. `amount` is
-   * 0..1; at 0 the glyphs settle and stop flickering.
-   */
   private churn(s: GlyphSurface, now: number, amount: number): void {
     if (amount <= 0.02 || !s.atlas) return;
     const p = s.p;
@@ -105,10 +84,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
     }
   }
 
-  /**
-   * Begin assembling. `els` are the overlay's live text nodes; `fromRect` is
-   * the block the user clicked, both already in surface-local coordinates.
-   */
   open(
     s: GlyphSurface,
     els: HTMLElement[],
@@ -117,8 +92,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
   ): void {
     const sample = sampleElements(els, s.p.capacity);
     if (sample.count === 0) {
-      // Nothing measurable to assemble from; show the text directly rather
-      // than leaving the overlay blank.
       this.state = "open";
       this.textReveal = 1;
       return;
@@ -137,7 +110,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
       p.ty[i] = sample.y[i];
       p.hx[i] = sample.x[i];
       p.hy[i] = sample.y[i];
-      // Start scattered across the block that was clicked.
       p.x[i] = fromRect.x + p.seed[i] * fromRect.w;
       p.y[i] = fromRect.y + ((p.seed[i] * 97.13) % 1) * fromRect.h;
       p.vx[i] = 0;
@@ -164,8 +136,6 @@ export class AssembleBehaviour implements GlyphBehaviour {
       return;
     }
 
-    // Repopulate from the text's own positions so the characters appear to
-    // fall out of the words rather than arriving from somewhere else.
     const p = s.p;
     p.count = Math.min(p.capacity, sample.count);
     for (let i = 0; i < p.count; i++) {

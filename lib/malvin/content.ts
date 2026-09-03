@@ -1,13 +1,3 @@
-/**
- * Malvin section copy.
- *
- * Held here rather than inline in components so the wording is editable
- * without touching layout or interaction code.
- *
- * Two corrections applied as approved: "systems that make an impact and also
- * hold up after launch" in DESC, and the TECH note rendered in English.
- */
-
 export type BlockId = "desc" | "what" | "tech";
 
 export interface Paragraph {
@@ -34,16 +24,10 @@ export type Entry = Paragraph | Service | TechGroup;
 
 export interface Block {
   id: BlockId;
-  /** Card index shown as a small registration mark. */
   number: string;
   label: string;
-  /**
-   * The label as authored lines. Explicit rather than relying on CSS to wrap:
-   * the canvas repaints the label to invert it under the wave, and it can
-   * only line up with the DOM if both agree on where the breaks are.
-   */
+  /** The label as authored lines. */
   labelLines: string[];
-  /** Shown under the label in the block's resting state. */
   hint: string;
   title: string;
   entries: Entry[];

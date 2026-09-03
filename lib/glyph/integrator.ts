@@ -1,21 +1,6 @@
 import type { ParticleBuffer } from "./particles";
 
-/**
- * Motion primitives shared by every glyph surface on the site.
- *
- * These were private methods on the intro engine. They are lifted verbatim so
- * the landing page keeps behaving exactly as it did, while the Malvin blocks,
- * the information overlay and the photo effect can seek targets with the same
- * physics instead of each inventing its own easing.
- */
-
-/**
- * Critically damped spring towards (tx, ty). No allocation.
- *
- * `c` should be 2*sqrt(k) at the call site: that is the damping at which a
- * particle reaches its target in the shortest time without overshooting.
- * Overshoot is what makes assembly animations look bouncy and cheap.
- */
+/** Critically damped spring towards (tx, ty). No allocation. */
 export function springStep(
   p: ParticleBuffer,
   dt: number,
@@ -32,7 +17,6 @@ export function springStep(
   }
 }
 
-/** Exponential approach of alpha towards targetAlpha. */
 export function easeAlphaStep(
   p: ParticleBuffer,
   dt: number,
@@ -44,11 +28,6 @@ export function easeAlphaStep(
   }
 }
 
-/**
- * Smoothstep falloff, used wherever the cursor disturbs a field. Shared so
- * the hero, the block wave and the photo effect all soften at the same rate
- * and the three read as one interaction rather than three.
- */
 export function smoothFalloff(distance: number, radius: number): number {
   if (distance >= radius) return 0;
   const n = 1 - distance / radius;

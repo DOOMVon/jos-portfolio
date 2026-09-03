@@ -12,14 +12,6 @@ interface OpenState {
   rect: DOMRect;
 }
 
-/**
- * The Malvin section.
- *
- * Four blocks in one editorial row, plus the information overlay. Everything
- * visual is driven by the shared glyph infrastructure, so this section is a
- * consumer of the same material as the landing page rather than a second
- * animation system.
- */
 export function MalvinSection() {
   const [open, setOpen] = useState<OpenState | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -32,8 +24,6 @@ export function MalvinSection() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // An open panel owns the screen; letting the page scroll underneath it
-  // would drag the assembled characters out of register with their text.
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;

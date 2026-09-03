@@ -16,37 +16,19 @@ const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type Status = "pending" | "running" | "reduced" | "done";
-/**
- * What to mount the engine as, decided once. Kept separate from `status` so
- * the intro finishing does not tear down and rebuild the engine the hero
- * depends on.
- */
 type Mount = "intro" | "idle" | "none";
 
-/**
- * Owns the intro.
- *
- * The landing page is always in the DOM. It is invisible during the intro
- * because the engine measures its real text nodes to build the reveal
- * targets: you cannot land particles on typography that has not been laid
- * out yet. Regions fade in as the particles arrive on them.
- */
 export function IntroSequence({
   nav,
   landing,
   children,
 }: {
-  /**
-   * The navigation. Rendered outside .page because it is fixed and .page
-   * creates a stacking context at z-index 1 -- a fixed bar inside it would
-   * paint behind every section below, all of which sit at 3. It still shares
-   * the landing's reveal state and is still measured for the intro's targets,
-   * so nothing about Part 1's behaviour changes.
-   */
+  /*
+    Rendered outside .page because it is fixed and .page creates a stacking context at z-index 1
+    -- a fixed bar inside it would paint behind every section below, all of which sit at 3.
+  */
   nav: React.ReactNode;
-  /** The landing viewport. Measured by the engine to build reveal targets. */
   landing: React.ReactNode;
-  /** Everything below the fold. Outside .page so it scrolls normally. */
   children?: React.ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -59,14 +41,11 @@ export function IntroSequence({
   const [revealed, setRevealed] = useState(false);
   const [phase, setPhase] = useState<Phase>("loading");
 
-  // Decide before paint so a returning visitor never sees a blank frame.
   useIsomorphicLayoutEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const seen = window.sessionStorage.getItem(SESSION_KEY) === "1";
 
     if (seen) {
-      // Same session, intro already played. The engine still mounts, in idle,
-      // because the hero interaction is not part of the intro.
       setStatus("done");
       setRevealed(true);
       setMount("idle");
@@ -79,8 +58,6 @@ export function IntroSequence({
     }
   }, []);
 
-  // Reduced motion: hold the wordmark briefly, then cross-fade. No physics,
-  // no particles, same narrative beat.
   useEffect(() => {
     if (status !== "reduced") return;
     const id = window.setTimeout(() => {
@@ -109,7 +86,6 @@ export function IntroSequence({
       skipIntro: mount === "idle",
       onPhase: (next) => {
         setPhase(next);
-        // The real text starts fading up while the particles are still
         // landing on it, so the handoff has no seam.
         if (next === "reveal") setRevealed(true);
         if (next === "idle") {
@@ -123,7 +99,6 @@ export function IntroSequence({
 
     let cancelled = false;
     // Wait for the real faces. Building the atlas against a fallback font
-    // would bake the wrong glyph shapes into the entire sequence.
     const ready = document.fonts?.ready ?? Promise.resolve();
     ready.then(() => {
       if (cancelled) return;
@@ -137,8 +112,6 @@ export function IntroSequence({
     };
   }, [mount]);
 
-  // Lock page scroll until the intro resolves, then release it so the user
-  // can continue naturally into the Malvin section.
   useEffect(() => {
     const locked = status === "running" || status === "reduced";
     document.body.dataset.intro = locked ? "running" : "done";

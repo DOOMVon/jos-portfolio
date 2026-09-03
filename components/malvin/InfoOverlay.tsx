@@ -5,23 +5,6 @@ import { AssembleBehaviour } from "@/lib/glyph/behaviours/assemble";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import type { Block } from "@/lib/malvin/content";
 
-/**
- * The information textbox.
- *
- * The panel's text is real DOM content from the start, laid out and measured
- * but held invisible, exactly as the landing page holds its hero during the
- * intro. The canvas samples that live text, assembles characters onto it from
- * the clicked block's footprint, then hands over as the type fades up.
- *
- * Closing reverses it: the text decomposes, the characters randomise, and the
- * field collapses back into the block's rectangle.
- *
- * The panel itself travels too. A FLIP transform maps the panel's final rect
- * back onto the card that was clicked, then releases to identity, so the card
- * geometry and its content transform together. Without it the characters
- * would fly while the box simply appeared, and the two halves of the
- * interaction would read as unrelated events.
- */
 export function InfoOverlay({
   block,
   fromRect,
@@ -42,10 +25,6 @@ export function InfoOverlay({
   const [revealed, setRevealed] = useState(reducedMotion);
   const [flipped, setFlipped] = useState(false);
 
-  /**
-   * Transform that maps the panel's laid-out rect onto the originating card.
-   * Measured after layout, applied before paint, then released.
-   */
   useEffect(() => {
     if (reducedMotion) return;
     const panel = panelRef.current;
@@ -68,11 +47,8 @@ export function InfoOverlay({
       setFlipped(true);
     });
     return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reducedMotion]);
 
-  // Close on Escape as well as outside click: the panel takes focus, and a
-  // keyboard user needs a way out that is not a mouse target.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") requestClose();
@@ -115,7 +91,6 @@ export function InfoOverlay({
     );
     surface.run();
 
-    // Mirror the behaviour's text reveal onto the DOM without re-rendering
     // every frame: a class flip at the threshold is enough.
     const watch = () => {
       if (behaviour.textReveal > 0.2) setRevealed(true);
@@ -133,8 +108,6 @@ export function InfoOverlay({
       surfaceRef.current = null;
       behaviourRef.current = null;
     };
-    // fromRect is captured once on open by design.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reducedMotion]);
 
   const requestClose = useCallback(() => {
@@ -151,8 +124,6 @@ export function InfoOverlay({
     setRevealed(false);
     setFlipped(false);
 
-    // Send the panel back to the card as the characters come apart, so the
-    // box and its contents arrive home together.
     const panel = panelRef.current;
     if (panel) {
       const to = panel.getBoundingClientRect();
@@ -172,7 +143,6 @@ export function InfoOverlay({
       className="overlay"
       data-flipped={flipped}
       onPointerDown={(event) => {
-        // Only a click outside the panel closes it.
         if (panelRef.current?.contains(event.target as Node)) return;
         requestClose();
       }}

@@ -1,13 +1,3 @@
-/**
- * One requestAnimationFrame loop for the entire page.
- *
- * The glyph engine and the navigation scramble both subscribe here. Two
- * independent rAF loops would double the scheduling overhead and, worse,
- * would drift out of phase with each other on a loaded main thread.
- *
- * Pauses on tab blur so a backgrounded tab costs nothing.
- */
-
 type TickFn = (now: number, dt: number) => void;
 
 const subscribers = new Set<TickFn>();
@@ -16,8 +6,6 @@ let last = 0;
 let bound = false;
 
 function frame(now: number): void {
-  // Clamped so a stalled tab or a breakpoint never delivers a huge dt that
-  // launches every particle off screen.
   const dt = Math.min(0.05, (now - last) / 1000) || 0;
   last = now;
 

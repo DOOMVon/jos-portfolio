@@ -19,28 +19,13 @@ import { sampleElements, sampleText } from "./targets/textMask";
 import { subscribe } from "./ticker";
 
 export interface EngineOptions {
-  /** Live DOM nodes the particles resolve into at the end of the intro. */
   getRevealElements: () => HTMLElement[];
-  /** Live DOM nodes the hero decomposes from on hover. */
   getHeroElements: () => HTMLElement[];
   onPhase?: (phase: Phase) => void;
   reducedMotion?: boolean;
-  /** Returning visitor in the same session: mount straight into idle. */
   skipIntro?: boolean;
 }
 
-/**
- * The glyph engine.
- *
- * Four intro phases and a hero interaction mode, all driven by one particle
- * buffer. A particle that starts life as a dash in the loading band is the
- * same particle that becomes part of the O in PORTFOLIO and then dissolves
- * into the hero. Nothing is created or destroyed between phases, which is the
- * whole reason the sequence reads as a single continuous event.
- *
- * Holds zero React state and triggers zero re-renders. React mounts it and
- * hands it DOM rects; everything else is typed arrays and one shared rAF.
- */
 export class GlyphEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -54,7 +39,6 @@ export class GlyphEngine {
   private dpr = 1;
   private margin = 24;
   private budget = 0;
-  /** Particles the current phase actually needs. The rest are parked. */
   private used = 0;
 
   private phase: Phase = "loading";
@@ -83,8 +67,6 @@ export class GlyphEngine {
     this.opts = opts;
     this.p = createParticles(DENSITY.desktop);
   }
-
-  // ---------------------------------------------------------------- lifecycle
 
   start(): void {
     this.measure();
@@ -132,15 +114,11 @@ export class GlyphEngine {
       this.w < 640 ? DENSITY.mobile : this.w < 1024 ? DENSITY.tablet : DENSITY.desktop
     );
 
-    // Only the intro owns the full budget. In idle the buffer is empty, and in
-    // hero mode the count is whatever the quote's ink sampled to.
     if (this.mode === "intro") {
       this.p.count = this.budget;
       for (let i = 0; i < this.p.count; i++) this.p.u[i] = i / this.p.count;
     }
 
-    // A resize mid-intro re-derives the current phase's targets rather than
-    // letting particles seek stale positions.
     if (this.phase === "loading") {
       assignBandTargets(this.p, this.w, this.h, this.margin);
     } else if (this.phase === "wordmark") {
@@ -151,8 +129,6 @@ export class GlyphEngine {
       this.assignHero();
     }
   }
-
-  // ------------------------------------------------------------------- phases
 
   private enterPhase(phase: Phase): void {
     this.phase = phase;
@@ -170,13 +146,9 @@ export class GlyphEngine {
         resetMotion(p);
         for (let i = 0; i < p.count; i++) {
           if (i >= this.used) {
-            // Not needed by the block. Park it inside the composition so it
-            // has no distance to travel when the field claims it.
             p.tx[i] = this.w / 2;
             p.ty[i] = this.h / 2;
           }
-          // Start slightly left of target so the block slides into place as
-          // the wavefront lights it, rather than simply fading up.
           p.x[i] = p.tx[i] - 14 - p.seed[i] * 10;
           p.y[i] = p.ty[i];
           p.alpha[i] = 0;
@@ -189,7 +161,6 @@ export class GlyphEngine {
       case "field":
         this.mode = "intro";
         this.used = p.count;
-        // Re-key u across the whole buffer: the block only used part of it.
         for (let i = 0; i < p.count; i++) p.u[i] = i / p.count;
         break;
 
@@ -224,10 +195,6 @@ export class GlyphEngine {
         .getPropertyValue("--font-display")
         .trim() || "sans-serif";
 
-    // Two lines rather than one: it doubles the ink area, which is what lets
-    // the wordmark stay visibly built from individual characters instead of
-    // packing them into a solid fill. It is also the only setting that works
-    // at 390px without the type collapsing to nothing.
     const sample = sampleText({
       lines: ["JO\u2019S", "PORTFOLIO"],
       fontStack: mono,
@@ -264,12 +231,6 @@ export class GlyphEngine {
     }
   }
 
-  /**
-   * Point the buffer at a sampled mask. The grid decides how many particles
-   * the shape needs, so any surplus is parked where it stands and faded out
-   * rather than being crammed into the ink, which is what turned the wordmark
-   * into a solid block before.
-   */
   private applySample(
     sample: { x: Float32Array; y: Float32Array; count: number },
     scale: number,
@@ -295,15 +256,12 @@ export class GlyphEngine {
     }
   }
 
-  /** Click during the field phase jumps straight to the collapse. */
   skip(): boolean {
     if (this.phase !== "field") return false;
     if (this.clock - this.phaseStart < FIELD_MIN_DWELL) return false;
     this.enterPhase("collapse");
     return true;
   }
-
-  // --------------------------------------------------------------- hero input
 
   enterHero(): void {
     if (this.mode === "intro" || this.destroyed) return;
@@ -330,8 +288,6 @@ export class GlyphEngine {
   exitHero(): void {
     if (!this.heroActive) return;
     this.heroActive = false;
-    // Stay in hero mode until the fade-out completes; updateHero releases the
-    // buffer once every particle is invisible.
     this.pointerLive = false;
     this.rippleAt = -1;
     const p = this.p;
@@ -356,8 +312,6 @@ export class GlyphEngine {
     return this.heroActive;
   }
 
-  // --------------------------------------------------------------------- loop
-
   private tick = (now: number, dt: number): void => {
     if (this.destroyed || !this.atlas) return;
     this.clock = now;
@@ -379,7 +333,6 @@ export class GlyphEngine {
 
     switch (this.phase) {
       case "loading": {
-        // The block forms over the first stretch of the phase, then holds.
         const progress = Math.min(1, t / (PHASES.loading * LOADING_FORM_RATIO));
         this.integrate(dt, SPRINGS.loading.k, SPRINGS.loading.c);
         for (let i = 0; i < p.count; i++) {
@@ -411,7 +364,6 @@ export class GlyphEngine {
       case "wordmark": {
         this.integrate(dt, SPRINGS.wordmark.k, SPRINGS.wordmark.c);
         this.easeAlpha(dt, 6);
-        // Tumble decays to upright as each glyph finds its place.
         for (let i = 0; i < p.count; i++) p.rot[i] *= Math.pow(0.001, dt);
         if (t >= PHASES.wordmark) this.enterPhase("reveal");
         break;
@@ -420,11 +372,6 @@ export class GlyphEngine {
       case "reveal": {
         this.integrate(dt, SPRINGS.reveal.k, SPRINGS.reveal.c);
         const k = t / PHASES.reveal;
-        // Particles hold until they have landed, then dissolve over the final
-        // 45% while the real DOM text fades up underneath them.
-        // Hold at full opacity until the particles have actually seated on
-        // the type. Fading while they are still in flight reads as a
-        // dissolve of moving debris rather than as material arriving.
         const fade = Math.max(0, k < 0.62 ? 1 : 1 - (k - 0.62) / 0.32);
         const f = Math.min(1, dt * 10);
         for (let i = 0; i < p.count; i++) {
@@ -448,15 +395,12 @@ export class GlyphEngine {
       let tx = p.hx[i];
       let ty = p.hy[i];
 
-      // --- cursor-local disturbance -------------------------------------
       if (this.pointerLive && this.heroActive) {
         const dx = p.hx[i] - this.pointerX;
         const dy = p.hy[i] - this.pointerY;
         const d2 = dx * dx + dy * dy;
         if (d2 < r2) {
           const d = Math.sqrt(d2) || 0.001;
-          // smoothstep falloff: the zone has no hard edge, so the field looks
-          // disturbed rather than masked.
           const n = 1 - d / r;
           const w = n * n * (3 - 2 * n);
 
@@ -471,15 +415,12 @@ export class GlyphEngine {
         }
       }
 
-      // --- ripple --------------------------------------------------------
       if (rippleT >= 0 && rippleT < 2 && p.hit[i] === 0) {
         const dx = p.hx[i] - this.rippleX;
         const dy = p.hy[i] - this.rippleY;
         const d = Math.sqrt(dx * dx + dy * dy) || 0.001;
         if (rippleT > d / HERO.waveSpeed) {
           p.hit[i] = 1;
-          // Impulse falls off with distance so the front stays legible as a
-          // front rather than throwing the whole quote at once.
           const falloff = 1 / (1 + d / 260);
           p.vx[i] += (dx / d) * HERO.waveImpulse * falloff;
           p.vy[i] += (dy / d) * HERO.waveImpulse * falloff;
@@ -510,8 +451,6 @@ export class GlyphEngine {
     }
   }
 
-  // ---------------------------------------------------------------- integrate
-
   private integrate(dt: number, k: number, c: number): void {
     springStep(this.p, dt, k, c);
   }
@@ -520,11 +459,6 @@ export class GlyphEngine {
     easeAlphaStep(this.p, dt, rate);
   }
 
-  /**
-   * Slow, staggered glyph churn during the field phase. Each particle swaps on
-   * its own schedule derived from its seed, so the field never flickers in
-   * lockstep and never looks like Matrix rain.
-   */
   private driftGlyphs(interval: number): void {
     const p = this.p;
     for (let i = 0; i < p.count; i++) {
@@ -538,8 +472,6 @@ export class GlyphEngine {
   private pickGlyph(depth: number, random: number): number {
     return this.atlas ? glyphForDepth(this.atlas, depth, random) : 0;
   }
-
-  // --------------------------------------------------------------------- draw
 
   private draw(): void {
     const { ctx, p, atlas } = this;

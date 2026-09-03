@@ -8,53 +8,16 @@ import { ScrambleText } from "@/components/common/ScrambleText";
 import { WORKS } from "@/lib/works/content";
 import { WorkDetail } from "./WorkDetail";
 
-/**
- * Works.
- *
- * A tall wrapper with a sticky stage inside it. Scroll position through the
- * wrapper is the carousel's only input, which means the page never hijacks
- * the wheel: the user scrolls normally, arrives at Works, moves through the
- * stack, and continues past it. There is no scroll trap and no snapping
- * fight, and the section has real height so the boundaries in both
- * directions are ordinary page scroll.
- *
- * Per-frame work writes transforms straight to the tile nodes. React state
- * holds only what changes rarely -- which item is selected, and whether the
- * detail composition is open -- so scrolling never re-renders the tree.
- */
-
-/**
- * Milliseconds of stillness before the detail composition opens.
- *
- * The eased transitions either side of it are what stop this reading as a
- * timer firing: the threshold is the moment the carousel decides the user has
- * settled, not the moment something snaps.
- */
 const IDLE_MS = 2500;
-/**
- * Scroll delta required to count as real movement.
- *
- * Trackpads and touch emit a constant dribble of sub-pixel scroll events.
- * Without a floor, the detail state would be dismissed by noise the moment
- * it appeared and would be effectively unreachable on those devices.
- */
+/** Trackpads and touch emit a constant dribble of sub-pixel scroll events. */
 const MOVE_EPS = 6;
 
-/** Tiles beyond this depth are not worth drawing. */
 const VISIBLE_DEPTH = 3.2;
-/**
- * Shallower while the detail panel is open, so the tail of the stack cannot
- * reach across and sit underneath the project text.
- */
 const DETAIL_DEPTH = 2.1;
-/**
- * How hard the stack counterweights itself.
- *
- * The diagonal is anchored on the selected tile, so at the first item every
- * other tile trails one way and the composition is badly lopsided. Sliding
- * the whole stack against its own mass keeps the negative space even at both
- * ends of the run while leaving the selected tile on the focal point.
- */
+/*
+  How hard the stack counterweights itself. The diagonal is anchored on the selected tile,
+  so at the first item every other tile trails one way and the composition is badly lopsided.
+*/
 const BALANCE = 0.22;
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -74,8 +37,6 @@ export function WorksSection() {
   const [detail, setDetail] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  // Animation state lives in refs: touching React per frame would re-render
-  // the whole stack sixty times a second for no benefit.
   const raw = useRef(0);
   const render = useRef(0);
   const velocity = useRef(0);
@@ -94,7 +55,6 @@ export function WorksSection() {
 
   const last = WORKS.length - 1;
 
-  /** Scroll progress through the wrapper, as a continuous tile index. */
   const readScroll = useCallback(() => {
     const wrap = wrapRef.current;
     if (!wrap) return 0;
@@ -104,7 +64,6 @@ export function WorksSection() {
     return clamp(-rect.top / travel, 0, 1) * last;
   }, [last]);
 
-  // ---- the trail surface -------------------------------------------------
   useEffect(() => {
     if (reducedMotion) return;
     const canvas = canvasRef.current;
@@ -125,8 +84,6 @@ export function WorksSection() {
       if (intensity < 0.02) return null;
 
       const r = stage.getBoundingClientRect();
-      // Purely horizontal now: the residue trails the direction the tiles
-      // actually travel, so it reads as displacement rather than weather.
       const sign = v > 0 ? 1 : -1;
 
       return {
@@ -135,8 +92,6 @@ export function WorksSection() {
         dx: -sign,
         dy: 0,
         intensity,
-        // Banded to roughly the tile's own height, so the trail stays
-        // localised around the moving stack instead of crossing the screen.
         spread: Math.min(r.height * 0.42, 300),
       };
     };
@@ -153,7 +108,6 @@ export function WorksSection() {
     };
   }, [reducedMotion]);
 
-  // ---- scroll listening --------------------------------------------------
   useEffect(() => {
     lastScrollY.current = window.scrollY;
     lastMove.current = performance.now();
@@ -173,7 +127,6 @@ export function WorksSection() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // ---- the frame loop ----------------------------------------------------
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -181,9 +134,6 @@ export function WorksSection() {
     let inView = false;
     const io = new IntersectionObserver(
       ([entry]) => {
-        // Restart the idle clock on entry. Otherwise a visitor who spends
-        // more than three seconds anywhere above Works arrives to find the
-        // detail composition already open, having never seen the carousel.
         if (entry.isIntersecting && !inView) lastMove.current = performance.now();
         inView = entry.isIntersecting;
       },
@@ -203,11 +153,8 @@ export function WorksSection() {
       }
 
       /*
-        While the detail composition is open the rendered index eases to a
-        whole number so the selected tile sits exactly on the focal point.
-        Snapping the page's scroll position instead would fight the user's
-        input and re-trigger the idle timer, so only the rendering snaps --
-        scroll stays the source of truth and re-syncs the moment they move.
+        Snapping the page's scroll position instead would fight the user's input and re-trigger the idle timer,
+        so only the rendering snaps -- scroll stays the source of truth and re-syncs the moment they move.
       */
       const target = detailRef.current ? Math.round(raw.current) : raw.current;
       const prev = render.current;
@@ -222,28 +169,15 @@ export function WorksSection() {
         setSelected(nearest);
       }
 
-      // ---- lay out the stack ---------------------------------------------
       const stage = stageRef.current;
       if (!stage) return;
       const w = stage.clientWidth;
       const h = stage.clientHeight;
-      /*
-        Narrow viewports get a tighter diagonal. At full step the tail of the
-        stack climbs into the section header and drops past the detail panel,
-        because the vertical budget is a fraction of the desktop one.
-      */
       const narrow = w < 768;
       const stepX = Math.min(w * (narrow ? 0.15 : 0.185), 210);
-      /*
-        Tier depth. Applied to the ABSOLUTE distance from the selected tile,
-        not the signed one: both sides step down away from the centre, so the
-        silhouette rises to an apex on the selected tile. That is what turns a
-        flat row into a tiered stack while the travel stays horizontal.
-      */
       const tierY = Math.min(h * (narrow ? 0.035 : 0.055), 58);
 
       // Horizontal counterweight only. The tiers are symmetric, so there is
-      // nothing vertical left to balance.
       const originX = (index - last / 2) * BALANCE * stepX;
       const maxDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
 
@@ -261,8 +195,6 @@ export function WorksSection() {
         }
         node.style.visibility = "visible";
 
-        // Depth falls off gently: a hard perspective would read as a 3D
-        // gimmick rather than a stack of physical work.
         const scale = 1 / (1 + ad * 0.2);
         const x = originX + d * stepX;
         const y = ad * tierY;
@@ -270,8 +202,6 @@ export function WorksSection() {
         node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
         node.style.zIndex = String(200 - Math.round(ad * 20));
         node.style.opacity = String(1 - Math.min(0.62, ad * 0.24));
-        // Grayscale is the hierarchy mechanism: the selected tile is the only
-        // one at full clarity, but the others stay legible.
         node.style.filter = `grayscale(${clamp(ad * 1.4, 0, 1)}) contrast(${
           1 - clamp(ad * 0.1, 0, 0.28)
         })`;
@@ -284,18 +214,8 @@ export function WorksSection() {
       unsubscribe();
       io.disconnect();
     };
-    // `detail` is deliberately not a dependency: it is mirrored in
-    // detailRef, and listing it would tear down and re-subscribe the frame
-    // loop every time the composition opens or closes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, readScroll, reducedMotion]);
 
-  /*
-    Both directions of the selected transition are carried by the same
-    scatter: the tile's frame comes apart as it settles, and again as it
-    returns to the carousel. Without it the state change would be a bare
-    scale, which is the one thing the brief rules out.
-  */
   useEffect(() => {
     if (reducedMotion) return;
     const surface = surfaceRef.current;

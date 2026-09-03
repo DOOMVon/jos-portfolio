@@ -1,19 +1,7 @@
-/**
- * Text mask sampling.
- *
- * This is the primitive the whole system is built on. Render text to an
- * offscreen canvas, then walk it as a grid of character cells and emit one
- * particle per cell that contains ink.
- *
- * Grid sampling rather than random point picking is what makes the result
- * read as typography built out of characters. Picking N random points from
- * the ink packs glyphs on top of each other and the word turns into a solid
- * shape; one particle per cell guarantees the spacing a character needs.
- *
- * The same function produces JO'S PORTFOLIO, the navigation and hero reveal,
- * and the hero's decomposed state, which is why the intro reads as one
- * continuous event rather than four effects handing off.
- */
+/*
+  Grid sampling rather than random point picking is what makes the result read as typography built out
+  of characters. Picking N random points from the ink packs glyphs on top of each other and the word turns...
+*/
 
 export interface MaskSample {
   x: Float32Array;
@@ -22,9 +10,8 @@ export interface MaskSample {
 }
 
 const ALPHA_THRESHOLD = 84;
-/** Cell aspect. Mono glyphs are roughly 0.6 wide by 1.0 tall. */
 const CELL_ASPECT = 1.32;
-/** Grid jitter, px. Enough to break the lattice, not enough to collide. */
+/** Enough to break the lattice, not enough to collide. */
 const JITTER = 0.9;
 
 let scratch: HTMLCanvasElement | null = null;
@@ -43,10 +30,6 @@ function getScratch(w: number, h: number): CanvasRenderingContext2D {
   return ctx;
 }
 
-/**
- * Walk `w` x `h` of the scratch canvas as character cells and push the
- * origin-offset centre of every inked cell into `outX` / `outY`.
- */
 function harvestGrid(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -72,8 +55,6 @@ function harvestGrid(
       const x0 = col * stepX;
       const y0 = row * stepY;
 
-      // Five probes per cell: centre plus quarters. Cheaper than scanning
-      // every pixel and, at these cell sizes, indistinguishable.
       let inked = false;
       for (let s = 0; s < 5 && !inked; s++) {
         const fx = s === 0 ? 0.5 : s < 3 ? 0.25 : 0.75;
@@ -90,18 +71,10 @@ function harvestGrid(
   }
 }
 
-/**
- * The box the text's ink actually occupies, in viewport coordinates.
- *
- * getBoundingClientRect on the element returns its BORDER box, which is the
- * wrong origin in two ways: it includes padding (so an indented line reports
- * a left edge to the left of where its text starts) and its height is the
- * line box, not the font's content area. A Range over the element's contents
- * returns the text itself -- exact left edge, exact width, and the content
- * area the browser laid the glyphs into -- which is what the mask has to
- * match. It also resolves block versus inline for free: a block span is as
- * wide as its container, its text is not.
- */
+/*
+  getBoundingClientRect on the element returns its BORDER box, which is the wrong origin in two ways: it
+  includes padding (so an indented line reports a left edge to the left of where its text starts) and its...
+*/
 function inkRect(el: HTMLElement, cs: CSSStyleDeclaration): DOMRect | null {
   if (typeof document.createRange === "function") {
     const range = document.createRange();
@@ -110,7 +83,6 @@ function inkRect(el: HTMLElement, cs: CSSStyleDeclaration): DOMRect | null {
     if (r.width >= 1 && r.height >= 1) return r;
   }
 
-  // Fallback: derive the content box from the border box by hand.
   const b = el.getBoundingClientRect();
   const left = b.left + num(cs.borderLeftWidth) + num(cs.paddingLeft);
   const top = b.top + num(cs.borderTopWidth) + num(cs.paddingTop);
@@ -125,15 +97,7 @@ function num(value: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/**
- * Draw `text` with tracking applied, left-aligned at `x`.
- *
- * ctx.letterSpacing is Chromium-only. Without a fallback the mask is drawn
- * untracked while the DOM text is tracked, so the two disagree on width by
- * roughly a character per 30 -- enough to pull the particle field out of
- * register with the type it is supposed to be standing in for. When the
- * native property is missing, advance the pen manually instead.
- */
+/** ctx.letterSpacing is Chromium-only. */
 function fillTracked(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -161,7 +125,6 @@ function applyLetterSpacing(
   value: string
 ): void {
   // Chromium only. The fallback costs a little horizontal accuracy on the
-  // nav, which is invisible because the particles fade as the text arrives.
   const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
   if ("letterSpacing" in c) c.letterSpacing = value;
 }
@@ -177,23 +140,10 @@ function pack(outX: number[], outY: number[]): MaskSample {
   return { x, y, count };
 }
 
-/**
- * Cell size for a given font size. Larger type gets proportionally larger
- * cells, so the hero and the nav both decompose into legible character
- * material instead of the nav dissolving into two stray dots.
- */
 function cellFor(fontSize: number): number {
   return Math.max(3.6, Math.min(7, fontSize * 0.04 + 3.2));
 }
 
-/**
- * Sample the ink of live DOM elements, in viewport coordinates.
- *
- * Because it measures the real rendered text, particles land exactly where
- * the real navigation and hero will be, which is what makes the handoff from
- * canvas to DOM invisible. Each element is rasterised into its own box, so
- * cost scales with the type on screen rather than with the viewport.
- */
 export function sampleElements(
   els: HTMLElement[],
   maxPoints?: number
@@ -201,14 +151,10 @@ export function sampleElements(
   return fitToBudget((scale) => collectElements(els, scale), maxPoints);
 }
 
-/**
- * Grid sampling produces however many points the shape needs, which is not
- * necessarily a number the particle budget can pay for. Rather than truncate
- * the sample -- which starves whichever elements happen to come last, and is
- * how the mobile hero lost its bottom three lines -- coarsen the grid and
- * resample. Point count scales with the inverse square of cell size, so one
- * corrective pass is normally enough.
- */
+/*
+  Rather than truncate the sample -- which starves whichever elements happen to come last,
+  and is how the mobile hero lost its bottom three lines -- coarsen the grid and resample.
+*/
 function fitToBudget(
   collect: (cellScale: number) => MaskSample,
   maxPoints?: number
@@ -250,9 +196,6 @@ function collectElements(els: HTMLElement[], cellScale: number): MaskSample {
     ctx.textBaseline = "alphabetic";
 
     // The Range height is the font's content area, so the baseline sits at
-    // the ascent's share of it. Taking the ratio from the canvas metrics
-    // rather than their absolute values keeps this correct even where the
-    // two engines disagree slightly on font bounds.
     const m = ctx.measureText(text);
     const fa = m.fontBoundingBoxAscent;
     const fd = m.fontBoundingBoxDescent;
@@ -280,7 +223,6 @@ export interface TextSpec {
   lines: string[];
   fontStack: string;
   weight: number;
-  /** Fraction of viewport width the widest line should occupy. */
   widthRatio: number;
   centerX: number;
   centerY: number;
@@ -289,10 +231,6 @@ export interface TextSpec {
   maxWidth: number;
 }
 
-/**
- * Sample a string that has no DOM node, sized to fit a target width.
- * Used for the JO'S PORTFOLIO wordmark.
- */
 export function sampleText(spec: TextSpec, maxPoints?: number): MaskSample {
   return fitToBudget((scale) => collectText(spec, scale), maxPoints);
 }
@@ -300,7 +238,6 @@ export function sampleText(spec: TextSpec, maxPoints?: number): MaskSample {
 function collectText(spec: TextSpec, cellScale: number): MaskSample {
   const target = Math.min(spec.maxWidth, window.innerWidth * spec.widthRatio);
 
-  // Two-pass fit against the widest line.
   const probe = getScratch(8, 8);
   const ref = 100;
   probe.font = `${spec.weight} ${ref}px ${spec.fontStack}`;

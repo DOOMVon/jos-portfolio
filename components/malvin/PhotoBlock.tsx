@@ -4,14 +4,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { PixelBehaviour } from "@/lib/glyph/behaviours/pixel";
 import { GlyphSurface } from "@/lib/glyph/surface";
 
-/**
- * The portrait block.
- *
- * The photograph itself is a plain <img> held in greyscale by a CSS filter,
- * so it is always visible, always accessible, and costs nothing when idle.
- * The canvas above it paints the character-pixel reconstruction only inside
- * the disc around the cursor.
- */
 export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -29,8 +21,6 @@ export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
       getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
       "#f5f5f0";
 
-    // capacity 1: this behaviour paints directly rather than using particles,
-    // but the surface still owns sizing, DPR and the ticker subscription.
     const surface = new GlyphSurface(canvas, { capacity: 1, color: fg });
     const pixel = new PixelBehaviour();
 
@@ -80,7 +70,6 @@ export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
         if (e.pointerType !== "touch") leave();
       }}
       onPointerDown={(e) => {
-        // Touch has no hover: a tap lights the region and releases itself.
         if (e.pointerType !== "touch") return;
         const canvas = canvasRef.current;
         if (!canvas) return;

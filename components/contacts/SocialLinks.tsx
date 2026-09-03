@@ -3,18 +3,6 @@
 import { useScramble } from "@/lib/scramble";
 import { SOCIALS, type SocialId } from "@/lib/contacts/content";
 
-/**
- * Contact links.
- *
- * Set as an editorial list, not buttons: a hairline per row, the platform in
- * the utility face, the handle in the display face. The scramble is the same
- * one the navigation uses, so hovering here feels like hovering anywhere else
- * on the site.
- *
- * Icons are drawn at the same stroke weight as the site's hairlines and
- * inherit currentColor, so they never become brand-coloured chrome.
- */
-
 function Icon({ id }: { id: SocialId }) {
   const common = {
     width: 16,

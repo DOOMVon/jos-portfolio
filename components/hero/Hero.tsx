@@ -3,18 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 
-/** How long a tap holds the decomposed state open on touch devices. */
 const TOUCH_HOLD = 2400;
 
-/**
- * The hero.
- *
- * The quote stays a real `<h1>`: selectable, crawlable, in the accessibility
- * tree, readable with JavaScript off. On pointer enter the engine samples the
- * live text and draws the decomposed field over the same box while the DOM
- * text goes transparent. The two are pixel-aligned because the particles were
- * sampled from the rendered glyphs, not from a guess at where they sit.
- */
 export function Hero() {
   const { engine, introDone } = useGlyph();
   const releaseRef = useRef<number | null>(null);
@@ -47,7 +37,6 @@ export function Hero() {
 
       if (event.pointerType === "touch") {
         // No hover on touch, so a tap does both jobs: it opens the field and
-        // fires the ripple, then releases itself.
         if (!decomposed) {
           e.enterHero();
           setDecomposed(true);

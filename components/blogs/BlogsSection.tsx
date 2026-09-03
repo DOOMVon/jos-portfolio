@@ -8,45 +8,19 @@ import { subscribe } from "@/lib/glyph/ticker";
 import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
 import { BookPage, type StrokeStore } from "./BookPage";
 
-/**
- * Blogs.
- *
- * Same scroll model as Works: a tall wrapper with a sticky stage, so page
- * scroll is the only input and the visitor is never trapped. Scroll progress
- * through the wrapper is mapped onto one continuous book position, which is
- * then read as three phases rather than kept as separate booleans:
- *
- *   0                OPEN_SPAN        1 - CLOSE_SPAN            1
- *   |-- cover opens --|--- reading ----|--- cover closes -------|
- *
- * Because reading position is a single continuous number, a fast scroll moves
- * through several leaves and a slow one crawls through part of a turn. The
- * "sustained scroll accelerates to the end" requirement needs no special
- * mechanism -- a linear map already gives it, and it stays reversible.
- */
-
-/** Share of the section spent opening and closing the cover. */
 const OPEN_SPAN = 0.1;
 const CLOSE_SPAN = 0.1;
 
-/**
- * Stillness before the book settles onto a page.
- *
- * Scroll maps continuously onto page position, so without this the book comes
- * to rest wherever the scroll happens to stop -- which is almost always
- * part-way through a turn. That left the page permanently "turning", and the
- * pencil, which needs a still surface, was disabled nearly all the time.
- *
- * Only the rendering settles. Scroll position stays the source of truth and
- * re-syncs the moment the reader moves again, so nothing fights their input.
- */
+/*
+  Scroll position stays the source of truth and re-syncs the moment the
+  reader moves again, so nothing fights their input.
+*/
 const SETTLE_MS = 170;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-/** Ease so the cover starts and ends without a visible hinge snap. */
 function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
@@ -73,19 +47,8 @@ export function BlogsSection() {
   const drawingRef = useRef(false);
   const velocity = useRef(0);
 
-  /**
-   * Every page's marks, keyed by page id and held in a ref.
-   *
-   * A ref rather than state because drawing must not re-render the book, and
-   * keyed by page rather than kept as one canvas so turning a leaf cannot
-   * disturb what is on the others.
-   */
   const strokes = useRef<StrokeStore>(new Map()).current;
 
-  /**
-   * Turns between spreads. Six pages make three spreads and two turns:
-   * (1,2) -> (3,4) -> (5,6). The cover close is a separate phase after them.
-   */
   const turns = Math.max(1, SPREADS - 1);
 
   useEffect(() => {
@@ -96,14 +59,6 @@ export function BlogsSection() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  /**
-   * Drawing locks page scroll.
-   *
-   * The book is scroll-driven, so without this a stray wheel tick while the
-   * button is held would turn the leaf out from under the pencil. Holding to
-   * draw is an explicit gesture; freezing progression for its duration is what
-   * makes the page a stable surface.
-   */
   const onDrawStart = useCallback(() => {
     drawingRef.current = true;
     document.body.style.overflow = "hidden";
@@ -118,7 +73,6 @@ export function BlogsSection() {
     document.body.style.overflow = "";
   }, []);
 
-  // Timestamp of the last real scroll, used to decide when the book settles.
   useEffect(() => {
     lastY.current = window.scrollY;
     lastScroll.current = performance.now();
@@ -131,7 +85,6 @@ export function BlogsSection() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // ---- glyph trail -------------------------------------------------------
   const trailRef = useRef<TrailBehaviour | null>(null);
   const surfaceRef = useRef<GlyphSurface | null>(null);
 
@@ -147,8 +100,6 @@ export function BlogsSection() {
     const surface = new GlyphSurface(canvas, { capacity: 800, color: fg });
     const trail = new TrailBehaviour();
 
-    // The same residue the Works stack leaves, emitted along the leading edge
-    // of the turning leaf instead of behind a moving tile.
     trail.source = () => {
       const stage = stageRef.current;
       const book = bookRef.current;
@@ -180,7 +131,6 @@ export function BlogsSection() {
     };
   }, [reducedMotion]);
 
-  // ---- the frame loop ----------------------------------------------------
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -201,7 +151,6 @@ export function BlogsSection() {
       const travel = rect.height - window.innerHeight;
       const p = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
 
-      // ---- phase 1: the cover -------------------------------------------
       const open = clamp(p / OPEN_SPAN, 0, 1);
       const close = clamp((p - (1 - CLOSE_SPAN)) / CLOSE_SPAN, 0, 1);
       const coverOpen = easeInOut(open) * (1 - easeInOut(close));
@@ -210,38 +159,15 @@ export function BlogsSection() {
       if (cover) {
         cover.style.transform = `rotateY(${-180 * coverOpen}deg)`;
         cover.style.pointerEvents = coverOpen > 0.5 ? "none" : "auto";
-        /*
-          The cover passes from in front of the pages to behind them. Closed,
-          it sits over the right half; open, its inside face IS the left half
-          and every turned leaf stacks on top of it. Flipping the layer at the
-          halfway point is what makes that read correctly.
-        */
         cover.style.zIndex = coverOpen > 0.5 ? "1" : "5";
       }
 
       const book = bookRef.current;
       if (book) {
         // A closed book is one page wide. Sliding the container right by half
-        // a page keeps the cover centred in the stage while it is shut, and
-        // returns the open spread to centre.
         book.style.transform = `translateX(${-25 * (1 - coverOpen)}%)`;
         book.dataset.open = String(coverOpen > 0.98);
-        /*
-          A shut book is one page wide, so its pages must not exist beside the
-          cover. Driving this off the same coverOpen value the cover uses
-          keeps the two in lockstep -- there is no combination of flags that
-          can produce a closed cover with a page showing next to it.
-        */
-        /*
-          Three cover states, all derived from one value so they cannot
-          disagree:
-            closed  - the book is one object; its pages do not exist yet
-            lifting - the cover is still over the right half, so only the
-                      right page is uncovered; the left half is not inside
-                      the book yet
-            open    - the cover has passed the spine and its inside face is
-                      the surface the left page rests on
-        */
+        /** A shut book is one page wide, so its pages must not exist beside the cover. */
         book.dataset.cover =
           coverOpen < 0.02 ? "closed" : coverOpen < 0.5 ? "lifting" : "open";
       }
@@ -253,11 +179,9 @@ export function BlogsSection() {
         setOpened(isOpen);
       }
 
-      // ---- phase 2: reading ---------------------------------------------
       const readSpan = 1 - OPEN_SPAN - CLOSE_SPAN;
       const raw = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
 
-      // Settle onto a whole page once scrolling stops.
       const settled = now - lastScroll.current > SETTLE_MS;
       const target = settled ? Math.round(raw) : raw;
       const prev = readRef.current;
@@ -274,8 +198,6 @@ export function BlogsSection() {
         setSpread(s);
       }
 
-      // A wider dead zone than the animation needs: a page a fraction of a
-      // degree from flat is a page you should be able to draw on.
       const isTurning = t > 0.01 && t < 0.99;
       if (isTurning !== turningRef.current) {
         turningRef.current = isTurning;
@@ -284,13 +206,6 @@ export function BlogsSection() {
 
       const leaf = leafRef.current;
       if (leaf) {
-        // A flat graphic fold, not a simulated sheet of paper: modest angle,
-        // no curl, no shadow. The perspective is set very long in CSS so the
-        // turn reads as geometry rather than as a 3D effect.
-        //
-        // The leaf is always present: at rest it lies flat over the right
-        // half and IS the right page, which is why turning never swaps
-        // content underneath the reader mid-animation.
         leaf.style.transform = `rotateY(${-180 * easeInOut(t)}deg)`;
       }
     };
@@ -300,24 +215,9 @@ export function BlogsSection() {
       unsubscribe();
       io.disconnect();
     };
-    // `opened` is read through the setter guard above; listing it would
     // resubscribe the loop on every cover state change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, reducedMotion]);
 
-  /*
-    Spread S shows pages 2S and 2S+1 side by side, so the book reads
-    (1,2), (3,4), (5,6).
-
-    The leaf that turns off spread S carries page 2S+1 on its front and page
-    2S+2 on its back, and lifting it uncovers page 2S+3 on the right. At rest
-    the leaf lies flat over the right half, which is why it IS the right page
-    and turning never swaps content underneath the reader.
-
-    Missing slots return a ruled blank rather than null: an empty slot showed
-    the cover's bare inside face, which is the blank unruled page in the
-    screenshots.
-  */
   const slots = useMemo(() => {
     const at = (i: number): Page =>
       i >= 0 && i < PAGES.length ? PAGES[i] : { kind: "blank", id: `blank-${i}` };

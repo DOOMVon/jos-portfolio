@@ -6,22 +6,10 @@ import { GlyphSurface } from "@/lib/glyph/surface";
 import { sampleElements } from "@/lib/glyph/targets/textMask";
 import { useScramble } from "@/lib/scramble";
 
-/**
- * Navigation.
- *
- * Fixed to the top of the viewport so it is reachable from every section.
- * At the landing scroll position it occupies exactly the box it always did;
- * `.page` carries compensating top padding, so the hero sits where it always
- * sat.
- *
- * Scrolling disperses the labels into glyphs and they fade out; bringing the
- * cursor near the top reassembles them. Both directions are one eased
- * parameter on a single behaviour, so there is no state in which the bar is
- * half-dissolved and half-rebuilt.
- *
- * The bar itself never moves and never stops accepting clicks. Only its
- * rendering changes, so the hit areas are wherever the user last saw them.
- */
+/*
+  At the landing scroll position it occupies exactly the box it always did; `.page` carries compensating
+  top padding, so the hero sits where it always sat. The bar itself never moves and never stops accepting...
+*/
 
 const ITEMS = [
   { label: "HOME", href: "#top", target: "top", current: true },
@@ -31,13 +19,12 @@ const ITEMS = [
   { label: "CONTACT", href: "#contacts", target: "contacts", current: false },
 ] as const;
 
-/**
- * Hysteresis. Dispersing and reassembling use different thresholds so small
- * scroll jitter around one value cannot flap the bar in and out.
- */
+/*
+  Hysteresis. Dispersing and reassembling use different thresholds so small
+  scroll jitter around one value cannot flap the bar in and out.
+*/
 const HIDE_AFTER = 90;
 const SHOW_BELOW = 24;
-/** How close to the top edge counts as reaching for the navigation. */
 const HOVER_BAND = 120;
 
 function NavItem({
@@ -98,7 +85,6 @@ export function Nav() {
     const bar = barRef.current;
     const decode = decodeRef.current;
     if (!bar || !decode) return;
-    // The real labels fade as the field takes over, and vice versa.
     bar.style.setProperty("--nav-decode", String(decode.value));
   }, []);
 
@@ -152,7 +138,6 @@ export function Nav() {
       }
     };
 
-    // The label positions move with layout, so the sampled ink is discarded
     // rather than recomputed every frame.
     const observer = new ResizeObserver(() => decode.invalidate());
     observer.observe(bar);
@@ -161,7 +146,6 @@ export function Nav() {
     window.addEventListener("pointermove", onPointer, { passive: true });
     evaluate();
 
-    // Keep the DOM opacity in step for the whole eased transition.
     let raf = 0;
     const follow = () => {
       apply();

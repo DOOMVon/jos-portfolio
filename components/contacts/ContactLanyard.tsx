@@ -4,43 +4,18 @@ import { useCallback, useEffect, useRef } from "react";
 import { subscribe } from "@/lib/glyph/ticker";
 import { ID_CARD } from "@/lib/contacts/content";
 
-/**
- * The ID card on its lanyard.
- *
- * The strap is a verlet rope solved on a 2D canvas; the card is real DOM
- * hanging off its last node. That split matters: the card's name, roles and
- * portrait stay selectable, translatable and readable to a screen reader,
- * which they would not be inside a WebGL scene.
- *
- * Physics are tuned for a credential on a cord, not a pendulum toy: heavy
- * damping, a short rope, and a stiffness that settles in about a second.
- * Dragging moves the card; releasing lets it swing down and stop.
- *
- * Runs on the shared ticker and only while it has something to do, so an
- * untouched card costs nothing per frame.
- */
-
 const NODES = 16;
 const GRAVITY = 1900;
 const DAMPING = 0.986;
-/** Constraint passes per step. More is stiffer, not springier. */
 const PASSES = 12;
 
-/**
- * Fixed physics timestep.
- *
- * Verlet carries velocity as the previous frame's displacement, so a varying
- * dt injects energy into the system. Frame timing varies most while the page
- * is scrolling, which is why the card appeared to react to scroll: scroll
- * velocity never touched it, but scroll-induced jitter destabilised the
- * integrator. Stepping at a fixed rate and accumulating real time decouples
- * the two completely, and leaves the physics feel unchanged.
- */
+/*
+  Verlet carries velocity as the previous frame's displacement, so a varying dt injects energy into the
+  system. Frame timing varies most while the page is scrolling, which is why the card appeared to react to...
+*/
 const STEP = 1 / 120;
-/** Cap on catch-up steps, so a stalled tab cannot spiral. */
 const MAX_STEPS = 8;
 
-/** Ribbon width in px. A conference lanyard, not a cord. */
 const RIBBON = 26;
 const RIBBON_TEXT = "MALVIN'S PORTO   \u2014   ";
 
@@ -64,14 +39,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
   const pointer = useRef({ x: 0, y: 0 });
   const accumulator = useRef(0);
 
-  /**
-   * Rope length is derived from the card, not from a fraction of the box.
-   *
-   * A fixed fraction leaves the card hanging out of the bottom whenever the
-   * card is taller than the guess -- and the card's height depends on the
-   * portrait's aspect and the type scale, so the guess is wrong at most
-   * viewports. Measuring means the cord always ends where the card starts.
-   */
+  /** Measuring means the cord always ends where the card starts. */
   const build = useCallback((w: number, h: number, cardH: number) => {
     const ropeLen = Math.max(64, h - cardH - 10);
     const seg = ropeLen / (NODES - 1);
@@ -125,15 +93,12 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       if (!r) return;
       const tipX = r.x[NODES - 1];
       const tipY = r.y[NODES - 1];
-      // Lean the card with the last segment, so it hangs off the cord rather
-      // than floating beside it.
       const angle = Math.atan2(tipX - r.x[NODES - 3], tipY - r.y[NODES - 3]);
       card.style.transform = `translate(-50%, 0) translate(${tipX}px, ${tipY}px) rotate(${
         -angle * 34
       }deg)`;
     };
 
-    /** One fixed-size physics step. */
     const simulate = () => {
       const r = rope.current;
       if (!r) return;
@@ -176,13 +141,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       }
     };
 
-    /**
-     * The ribbon: a filled band built from perpendicular offsets along the
-     * rope, with the repeating title printed along its centreline. Each
-     * character is placed at its own arc-length position and rotated to the
-     * local tangent, so the type bends with the fabric instead of floating
-     * over it.
-     */
     const drawRibbon = (ctx: CanvasRenderingContext2D) => {
       const r = rope.current;
       if (!r) return;
@@ -197,7 +155,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         const ax = i === 0 ? r.x[1] - r.x[0] : r.x[i] - r.x[i - 1];
         const ay = i === 0 ? r.y[1] - r.y[0] : r.y[i] - r.y[i - 1];
         const len = Math.hypot(ax, ay) || 0.0001;
-        // Perpendicular to the local tangent.
         const nx = -ay / len;
         const ny = ax / len;
         lx.push(r.x[i] + nx * half);
@@ -214,7 +171,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ctx.fillStyle = fg;
       ctx.fill();
 
-      // Woven edges: two hairlines just inside the band.
       ctx.strokeStyle = "rgba(24,24,24,0.22)";
       ctx.lineWidth = 1;
       for (const [ex, ey] of [
@@ -232,7 +188,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         ctx.stroke();
       }
 
-      // Cumulative arc length, so characters advance along the fabric.
       const acc: number[] = [0];
       for (let i = 1; i < NODES; i++) {
         acc.push(acc[i - 1] + Math.hypot(r.x[i] - r.x[i - 1], r.y[i] - r.y[i - 1]));
@@ -252,7 +207,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         k++;
         const adv = ctx.measureText(ch).width + 1.2;
 
-        // Locate this character's position and tangent on the rope.
         let i = 1;
         while (i < NODES - 1 && acc[i] < d) i++;
         const span = acc[i] - acc[i - 1] || 1;
@@ -263,7 +217,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
         ctx.save();
         ctx.translate(cx, cy);
-        // Reading down the ribbon, so the type runs with the fabric.
         ctx.rotate(angle - Math.PI / 2);
         ctx.fillText(ch, 0, 0);
         ctx.restore();
@@ -282,7 +235,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         return;
       }
 
-      // Accumulate real time and spend it in fixed steps.
       accumulator.current = Math.min(accumulator.current + dt, STEP * MAX_STEPS);
       let steps = 0;
       while (accumulator.current >= STEP && steps < MAX_STEPS) {
@@ -295,7 +247,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       if (ctx) {
         ctx.clearRect(0, 0, w, h);
         drawRibbon(ctx);
-        // Clip hardware where the ribbon meets the card.
         ctx.fillStyle = fg;
         ctx.fillRect(r.x[NODES - 1] - RIBBON / 2 - 3, r.y[NODES - 1] - 5, RIBBON + 6, 10);
         ctx.strokeStyle = "rgba(24,24,24,0.3)";
@@ -344,7 +295,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       y: event.clientY - box.top,
     };
     // Only swallow the gesture once a drag is genuinely in progress, so the
-    // card never blocks ordinary page scrolling.
     event.preventDefault();
   };
 

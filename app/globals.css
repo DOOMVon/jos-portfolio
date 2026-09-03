@@ -28,12 +28,6 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/*
-  Scroll is locked until the intro resolves. Without this a visitor can
-  scroll into the Malvin section while the character field is still playing,
-  which throws away the sequence and leaves the glyph canvas painting over
-  content it never measured.
-*/
 body[data-intro="running"] {
   overflow: hidden;
 }
@@ -48,30 +42,19 @@ body[data-intro="running"] {
   outline-offset: 4px;
 }
 
-/* ------------------------------------------------------------------ */
-/* Page shell                                                          */
-/* ------------------------------------------------------------------ */
-
 .page {
   position: relative;
   z-index: var(--z-page);
   min-height: 100dvh;
   display: grid;
   /*
-    The navigation is fixed, so it no longer occupies a row here. The top
-    padding absorbs exactly the space it used to take -- its own height plus
-    the offset it sits at -- which leaves the hero at the identical position
-    it had when the bar was in flow.
+    The top padding absorbs exactly the space it used to take -- its own height plus the offset it
+    sits at -- which leaves the hero at the identical position it had when the bar was in flow.
   */
   grid-template-rows: 1fr;
   padding: calc(var(--nav-top) + var(--nav-h)) var(--margin) calc(var(--grid) * 4);
 }
 
-/*
-  During the intro the landing page is present in the DOM (the glyph engine
-  measures its real text nodes to build the reveal targets) but invisible.
-  Individual regions fade in as the particles land on them.
-*/
 .page[data-revealed="false"] .reveal-region,
 .nav-host[data-revealed="false"] .reveal-region {
   opacity: 0;
@@ -81,10 +64,6 @@ body[data-intro="running"] {
   opacity: 1;
   transition: opacity var(--dur-reveal) var(--ease-out);
 }
-
-/* ------------------------------------------------------------------ */
-/* Navigation                                                          */
-/* ------------------------------------------------------------------ */
 
 .nav {
   position: fixed;
@@ -97,7 +76,6 @@ body[data-intro="running"] {
   align-items: baseline;
   gap: var(--margin);
   padding-bottom: calc(var(--grid) * 2);
-  /* 0 assembled, 1 dispersed. Written by the nav each frame. */
   --nav-decode: 0;
   border-bottom: 1px solid
     rgba(245, 245, 240, calc(0.14 * (1 - var(--nav-decode))));
@@ -112,9 +90,8 @@ body[data-intro="running"] {
 }
 
 /*
-  Only the rendering changes with --nav-decode. The bar keeps its box and its
-  hit areas at every value, so the navigation is never somewhere the user has
-  to hunt for.
+  The bar keeps its box and its hit areas at every value,
+  so the navigation is never somewhere the user has to hunt for.
 */
 .nav__item {
   opacity: calc(1 - var(--nav-decode));
@@ -146,18 +123,10 @@ body[data-intro="running"] {
   color: var(--fg);
 }
 
-/* ------------------------------------------------------------------ */
-/* Hero                                                               */
-/* ------------------------------------------------------------------ */
-
 .hero {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  /*
-    Sketch: the quote sits in the upper-middle band and the bottom third is
-    left empty. Pulling the block up off centre is what creates that.
-  */
   padding-bottom: 14vh;
 }
 
@@ -182,18 +151,13 @@ body[data-intro="running"] {
 .hero__line {
   display: block;
   /*
-    Never wrap. The glyph engine rasterises each line as a single run to build
-    its mask, so a browser-inserted line break would put the particles
-    somewhere the real type is not.
+    Never wrap. The glyph engine rasterises each line as a single run to build its
+    mask, so a browser-inserted line break would put the particles somewhere the real type is not.
   */
   white-space: nowrap;
   transition: opacity 120ms linear;
 }
 
-/*
-  The rag narrows line by line, so the last and shortest line is pushed right
-  to balance the block instead of leaving a hole under it.
-*/
 .hero__line--2 {
   padding-left: clamp(0px, 2vw, 32px);
 }
@@ -206,10 +170,6 @@ body[data-intro="running"] {
   opacity: 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Glyph canvas                                                        */
-/* ------------------------------------------------------------------ */
-
 .glyph-canvas {
   position: fixed;
   inset: 0;
@@ -219,7 +179,6 @@ body[data-intro="running"] {
   pointer-events: none;
 }
 
-/* The intro is the only moment the canvas accepts input (click to skip). */
 .glyph-canvas[data-interactive="true"] {
   pointer-events: auto;
   cursor: pointer;
@@ -247,10 +206,6 @@ body[data-intro="running"] {
   color: var(--fg);
 }
 
-/* ------------------------------------------------------------------ */
-/* Responsive                                                          */
-/* ------------------------------------------------------------------ */
-
 @media (max-width: 1023px) {
   .nav {
     gap: calc(var(--grid) * 2);
@@ -267,13 +222,7 @@ body[data-intro="running"] {
     padding-bottom: 8vh;
   }
 
-  /*
-    Narrow screens get six authored lines instead of three. Breaking the
-    punchline across "make it" / "happen." drops the longest line from 15
-    characters to 11, which buys roughly 30% more type size, and isolating
-    "happen." on its own line reads as a deliberate beat rather than a
-    fallback. The rag does the composition work here, so indents are dropped.
-  */
+  /* Narrow screens get six authored lines instead of three. */
   .hero__set--wide {
     display: none;
   }
@@ -289,10 +238,6 @@ body[data-intro="running"] {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Reduced-motion intro                                                */
-/* ------------------------------------------------------------------ */
-
 .reduced-wordmark {
   position: fixed;
   inset: 0;
@@ -306,10 +251,6 @@ body[data-intro="running"] {
   letter-spacing: -0.03em;
   color: var(--fg);
 }
-
-/* ------------------------------------------------------------------ */
-/* Reduced motion                                                      */
-/* ------------------------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -325,16 +266,7 @@ body[data-intro="running"] {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Malvin section                                                      */
-/* ------------------------------------------------------------------ */
-
 .malvin {
-  /*
-    Above the intro's fixed fullscreen canvas. That canvas is transparent and
-    inert once the intro resolves, but it spans the viewport forever, so
-    anything that scrolls past it has to sit on a higher layer.
-  */
   position: relative;
   z-index: 3;
   padding: var(--section-gap) var(--margin);
@@ -344,7 +276,6 @@ body[data-intro="running"] {
 .malvin__head {
   margin-bottom: clamp(40px, 6vh, 90px);
 }
-
 
 .malvin__greet {
   margin: 0 0 calc(var(--grid) * 1);
@@ -373,20 +304,14 @@ body[data-intro="running"] {
 }
 
 /*
-  Four equal columns. The previous rule mixed an `auto` column with a photo
-  sized by aspect-ratio and height:100%, which is circular -- the column asked
-  for intrinsic width, that width depended on the row height, and the photo
-  drove the row height. The browser resolved it by inflating the photo and
-  stretch dragged the cards to match. Equal columns plus aspect-ratio on the
-  cards removes the cycle entirely.
+  The previous rule mixed an `auto` column with a photo sized by aspect-ratio and height:100%, which
+  is circular -- the column asked for intrinsic width, that width depended on the row height, and...
 */
 .malvin__grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--block-gap);
   align-items: start;
-  /* Cap the measure. Without it the cards keep growing on very wide screens
-     and the composition loses the whitespace the reference depends on. */
   max-width: 1280px;
 }
 
@@ -406,8 +331,6 @@ body[data-intro="running"] {
   margin: 0;
   text-align: left;
   font: inherit;
-  /* The spaced frame. Outline is drawn outside the border box and is not
-     clipped by this element's own overflow, so it needs no extra markup. */
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
   transition: opacity var(--dur-base) var(--ease-out);
@@ -420,7 +343,6 @@ body[data-intro="running"] {
   display: block;
 }
 
-/* The card stands aside while its own overlay is the same object on screen. */
 .block--info[data-hidden="true"] {
   opacity: 0;
   pointer-events: none;
@@ -448,12 +370,9 @@ body[data-intro="running"] {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* Monochrome by default; colour only ever appears in the cursor region. */
   filter: grayscale(1) contrast(1.04);
   user-select: none;
 }
-
-/* ---- Card contents ------------------------------------------------- */
 
 .card__index,
 .card__foot {
@@ -491,8 +410,6 @@ body[data-intro="running"] {
   transform: translate(2px, -2px);
 }
 
-/* Optically centred: the title block sits at the card's midpoint, and every
-   line inside it is centre-aligned regardless of how many there are. */
 .card__title {
   position: absolute;
   inset: 0;
@@ -522,10 +439,6 @@ body[data-intro="running"] {
   margin-top: calc(var(--grid) * 2);
   background: rgba(24, 24, 24, 0.45);
 }
-
-/* ------------------------------------------------------------------ */
-/* Information overlay                                                 */
-/* ------------------------------------------------------------------ */
 
 .overlay {
   position: fixed;
@@ -562,11 +475,6 @@ body[data-intro="running"] {
   background: var(--bg);
   transform-origin: center center;
   will-change: transform;
-  /*
-    The panel travels from the card and back. Its own chrome fades with the
-    geometry, and the body text is held on a separate, later fade so nobody
-    reads type while it is still being scaled.
-  */
   transition: transform 620ms var(--ease-out);
 }
 
@@ -579,7 +487,6 @@ body[data-intro="running"] {
   opacity: 1;
 }
 
-/* Closing: shorten the return so it matches the decomposition. */
 .overlay__panel[data-flipped="false"] {
   transition: transform 520ms var(--ease-inout);
 }
@@ -664,18 +571,6 @@ body[data-intro="running"] {
   color: var(--fg-metadata);
 }
 
-/* ------------------------------------------------------------------ */
-/* Malvin responsive                                                   */
-/* ------------------------------------------------------------------ */
-
-/*
-  Tablet: two columns, and the cards turn landscape.
-
-  Two upright 3:4 cards across a 1023px viewport would each be ~460 wide and
-  ~614 tall -- most of the screen height, which is exactly the "stretched to
-  fill the viewport" problem this pass exists to remove. Flipping the ratio
-  keeps the footprint deliberate at every width.
-*/
 @media (max-width: 1023px) {
   .malvin__grid {
     grid-template-columns: repeat(2, 1fr);
@@ -722,15 +617,6 @@ body[data-intro="running"] {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Works                                                               */
-/* ------------------------------------------------------------------ */
-
-/*
-  The wrapper is tall; the stage inside it is sticky. Scrolling the wrapper
-  is what drives the carousel, which means the page never intercepts the
-  wheel and both boundaries are ordinary page scroll.
-*/
 .works {
   position: relative;
   z-index: 3;
@@ -792,8 +678,6 @@ body[data-intro="running"] {
   z-index: 1;
 }
 
-/* ---- the diagonal stack -------------------------------------------- */
-
 .works__stack {
   position: relative;
   width: var(--tile-w);
@@ -803,8 +687,6 @@ body[data-intro="running"] {
   z-index: 2;
 }
 
-/* Detail composition: the stack steps aside and shrinks as a group, but
-   the selected tile is scaled back up so it stays obviously the subject. */
 .works__stage[data-detail="true"] .works__stack {
   transform: translateX(-28%) scale(0.8);
 }
@@ -815,7 +697,6 @@ body[data-intro="running"] {
   margin: 0;
   background: var(--bg);
   border: var(--hairline-w) solid var(--fg);
-  /* Same spaced frame as the About cards. */
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
   transform-origin: center center;
@@ -824,8 +705,6 @@ body[data-intro="running"] {
 }
 
 .works__stage[data-detail="true"] .tile[data-selected="true"] {
-  /* Counter the group scale and then some: the selected tile is the hero
-     object of this section, so it grows rather than merely holding size. */
   transform: scale(1.34) !important;
   transition: transform 700ms var(--ease-out);
 }
@@ -854,8 +733,6 @@ body[data-intro="running"] {
   opacity: 1;
   color: var(--fg-metadata);
 }
-
-/* ---- detail panel --------------------------------------------------- */
 
 .work-detail {
   position: absolute;
@@ -926,7 +803,6 @@ body[data-intro="running"] {
   padding-bottom: 2px;
 }
 
-/* Present for assistive tech and with JS off; never shown visually. */
 .works__sr {
   position: absolute;
   width: 1px;
@@ -935,8 +811,6 @@ body[data-intro="running"] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* ---- Works responsive ----------------------------------------------- */
 
 @media (max-width: 1023px) {
   .work-detail {
@@ -947,14 +821,7 @@ body[data-intro="running"] {
   }
 }
 
-/*
-  Below this the stack and a side panel cannot share a row without both
-  becoming unusable, so the composition turns vertical: stack above,
-  detail beneath. The interaction is unchanged.
-*/
 @media (max-width: 767px) {
-  /* Keep the stack optically centred; the detail sits beneath it. Anchoring
-     it to the top pushed the tail of the diagonal into the header. */
   .works__stage {
     padding-top: calc(var(--nav-top) + 72px);
     padding-bottom: 34vh;
@@ -993,14 +860,9 @@ body[data-intro="running"] {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Blogs                                                               */
-/* ------------------------------------------------------------------ */
-
 .blogs {
   position: relative;
   z-index: 3;
-  /* Cover open, one screen per leaf turn, cover close. */
   height: calc(100vh + (var(--blogs-spreads) + 1) * var(--blogs-step));
 }
 
@@ -1053,7 +915,6 @@ body[data-intro="running"] {
   white-space: nowrap;
 }
 
-/* Only meaningful once there is a page to draw on. */
 .book[data-open="false"] ~ .blogs__hint,
 .blogs__stage:has(.book[data-open="false"]) .blogs__hint {
   opacity: 0;
@@ -1068,19 +929,12 @@ body[data-intro="running"] {
   z-index: 1;
 }
 
-/* ---- the book -------------------------------------------------------- */
-
 .book {
   position: relative;
   transform-style: preserve-3d;
   z-index: 2;
   width: var(--book-w);
   aspect-ratio: var(--book-ratio);
-  /*
-    Deliberately long perspective. The leaf still folds about the spine, but
-    at this distance the turn reads as geometry rather than as a simulated
-    sheet of paper with depth and curl.
-  */
   perspective: 2600px;
 }
 
@@ -1090,20 +944,9 @@ body[data-intro="running"] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   transform-style: preserve-3d;
-  /*
-    Above the opened cover. Without this the spread is z-index auto, the
-    cover drops to 1 once open, and its plain inside face paints over the
-    left page -- which is the blank unruled page, not a missing page.
-  */
   z-index: 2;
 }
 
-/*
-  Cover states. Shut, the book is a single object and no page exists beside
-  it. While the cover is lifting, only the right page is uncovered -- the left
-  half is not inside the book until the cover has swung past the spine, which
-  is what stopped a page appearing on the left mid-open.
-*/
 .book[data-cover="closed"] .book__spread {
   visibility: hidden;
 }
@@ -1111,8 +954,6 @@ body[data-intro="running"] {
 .book[data-cover="lifting"] .bpage[data-side="left"] {
   visibility: hidden;
 }
-
-/* ---- pages ----------------------------------------------------------- */
 
 .bpage {
   position: relative;
@@ -1123,20 +964,16 @@ body[data-intro="running"] {
   padding: var(--page-pad);
 
   /*
-    One ruling unit governs the whole page. Every line box on the page is
-    exactly this tall and every vertical margin is a multiple of it, so text
-    baselines land on the ruling at any viewport instead of being nudged into
-    place per screenshot. Headings take two units rather than a larger
-    line-height, which would break the grid.
+    One ruling unit governs the whole page. Every line box on the page is exactly this tall and
+    every vertical margin is a multiple of it, so text baselines land on the ruling at any viewport instead...
   */
   --rule: clamp(21px, 2.3vh, 30px);
   --body-size: clamp(0.78rem, 1vh, 0.9rem);
 }
 
 /*
-  The rules are drawn at the text baseline, not at the bottom of the line
-  box. For a line box of height R and font size F the baseline sits at
-  R/2 + 0.375F from the top, which is the phase offset applied here.
+  The rules are drawn at the text baseline, not at the bottom of the line box. For a line box of
+  height R and font size F the baseline sits at R/2 + 0.375F from the top, which is the phase offset...
 */
 .bpage__rules {
   position: absolute;
@@ -1169,7 +1006,6 @@ body[data-intro="running"] {
   position: relative;
   z-index: 1;
   font-size: var(--body-size);
-  /* Every child inherits the ruling unit as its line box. */
   line-height: var(--rule);
 }
 
@@ -1235,8 +1071,6 @@ body[data-intro="running"] {
   pointer-events: none;
 }
 
-/* ---- the turning leaf ------------------------------------------------- */
-
 .leaf {
   position: absolute;
   top: 0;
@@ -1257,7 +1091,6 @@ body[data-intro="running"] {
 
 .leaf__face--back {
   transform: rotateY(180deg);
-  /* Never the drawing surface; the front face owns pointer input. */
   pointer-events: none;
 }
 
@@ -1268,8 +1101,6 @@ body[data-intro="running"] {
 .leaf__face--back .bpage {
   border-right: none;
 }
-
-/* ---- the cover -------------------------------------------------------- */
 
 .book__cover {
   position: absolute;
@@ -1319,10 +1150,6 @@ body[data-intro="running"] {
   color: var(--fg-metadata);
 }
 
-/*
-  Cover mark: a small typographic grid, drawn from the same character
-  vocabulary as the rest of the site. Structural, not ornamental.
-*/
 .cover__mark {
   width: clamp(48px, 6vw, 84px);
   height: clamp(48px, 6vw, 84px);
@@ -1344,14 +1171,7 @@ body[data-intro="running"] {
   white-space: nowrap;
 }
 
-/* ---- Blogs responsive ------------------------------------------------- */
-
 @media (max-width: 767px) {
-  /*
-    One page at a time. A two-page spread on a phone gives two unreadable
-    columns; the book keeps its cover, turn and close, but reads as a single
-    leaf.
-  */
   .book {
     aspect-ratio: 3 / 4;
     width: min(92vw, 460px);
@@ -1383,14 +1203,6 @@ body[data-intro="running"] {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Contacts                                                            */
-/* ------------------------------------------------------------------ */
-
-/*
-  No sticky stage and no scroll ownership. Three sections in a row take over
-  scrolling; the ending should be a page you simply arrive at.
-*/
 .contacts {
   position: relative;
   z-index: 3;
@@ -1398,11 +1210,6 @@ body[data-intro="running"] {
   scroll-margin-top: calc(var(--grid) * 6);
 }
 
-/*
-  Deliberately uneven: the copy takes the larger share and the card sits in a
-  narrower column, so the composition reads as a statement with a credential
-  beside it rather than two equal halves.
-*/
 .contacts__stage {
   position: relative;
   display: grid;
@@ -1428,11 +1235,6 @@ body[data-intro="running"] {
 
 .contacts__headline {
   margin: 0;
-  /*
-    The dissolve erases the real type from the top down. A mask rather than
-    opacity, so the letterforms come apart progressively instead of the whole
-    word fading at once. --rupture runs 0 (intact) to 1 (gone).
-  */
   --rupture: 0;
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -1450,7 +1252,6 @@ body[data-intro="running"] {
   line-height: 0.92;
   letter-spacing: -0.035em;
   cursor: default;
-  /* The glyph current is emitted from this ink, so it must not wrap. */
   white-space: nowrap;
 }
 
@@ -1465,8 +1266,6 @@ body[data-intro="running"] {
   max-width: 34ch;
   color: var(--fg-metadata);
 }
-
-/* ---- social links ---------------------------------------------------- */
 
 .socials {
   list-style: none;
@@ -1532,8 +1331,6 @@ body[data-intro="running"] {
   transform: translate(3px, -3px);
 }
 
-/* ---- lanyard and card ------------------------------------------------- */
-
 .contacts__card {
   position: relative;
   z-index: 1;
@@ -1557,14 +1354,6 @@ body[data-intro="running"] {
   position: absolute;
   top: 0;
   left: 0;
-  /*
-    A real badge proportion, fixed on the card itself.
-
-    Previously the card had no height at all: the photo's own aspect ratio
-    plus auto grid rows let it grow until it read as a poster. Constraining
-    the card and giving the photo the leftover row means the proportion is
-    the design decision and the content fits inside it, at any width.
-  */
   width: clamp(210px, 17.5vw, 268px);
   aspect-ratio: 5 / 7;
   transform-origin: 50% 0;
@@ -1601,12 +1390,9 @@ body[data-intro="running"] {
 .idcard__photo {
   display: block;
   width: 100%;
-  /* Fills the row the card gives it; no intrinsic ratio of its own, so it
-     can never drive the card's height. */
   height: 100%;
   min-height: 0;
   object-fit: cover;
-  /* Framed high, so the crop keeps the face as the card gets shorter. */
   object-position: 50% 18%;
 }
 
@@ -1648,8 +1434,6 @@ body[data-intro="running"] {
   padding-top: 5px;
 }
 
-/* ---- section footer --------------------------------------------------- */
-
 .contacts__foot {
   display: flex;
   justify-content: space-between;
@@ -1662,8 +1446,6 @@ body[data-intro="running"] {
   color: var(--fg-metadata);
 }
 
-/* ---- Contacts responsive ---------------------------------------------- */
-
 @media (max-width: 1023px) {
   .contacts__stage {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 0.7fr);
@@ -1675,7 +1457,6 @@ body[data-intro="running"] {
 }
 
 @media (max-width: 767px) {
-  /* Copy first, credential last: the card is the flourish, not the message. */
   .contacts__stage {
     grid-template-columns: 1fr;
   }

@@ -3,51 +3,21 @@ import { easeAlphaStep } from "../integrator";
 import { sampleElements } from "../targets/textMask";
 import type { GlyphBehaviour, GlyphSurface } from "../surface";
 
-/**
- * The current that rises off the headline.
- *
- * Characters are emitted from the headline's own ink -- sampled with the same
- * grid sampler the hero and the information overlay use -- and drift upward,
- * fading as they climb. They are the letterforms' material leaving the
- * letterforms, not a particle field that happens to sit nearby.
- *
- * The motion is deliberately rougher than the hero's. Each character carries
- * its own drift and its own vertical speed, so the column shears rather than
- * flowing evenly, and glyphs overlap and cut across one another on the way
- * up. Controlled, but not smooth: a liquid simulation would belong to a
- * different website.
- *
- * A click runs a dissolve: a wavefront descends from the top of the headline
- * and only the ink it has already passed is released. Each fragment leaves
- * along the same flow -- up, and outward from the centre in proportion to how
- * far out it started -- so the letterforms unravel in the direction they are
- * leaving rather than bursting apart.
- */
-
 const LIFE = 1500;
-/** Characters per second at full intensity. */
 const RATE = 150;
-/** Horizontal reach of the cursor's influence, px. */
 const REACH = 260;
-/** How long the dissolve wavefront takes to cross the headline, ms. */
 const RUPTURE_MS = 900;
-/** Pause at the scattered state before the field turns around, ms. */
 const HOLD_MS = 260;
-/** How long the reconstruction takes, ms. */
 const BUILD_MS = 1150;
 
 export class UpdraftBehaviour implements GlyphBehaviour {
-  /** Live headline text nodes, in surface-local coordinates. */
   source: (() => HTMLElement[]) | null = null;
-  /** Offset from viewport to surface coordinates. */
   origin: (() => { x: number; y: number }) | null = null;
 
   private points: {
     x: Float32Array;
     y: Float32Array;
-    /** 0 at the top of the headline, 1 at the bottom. */
     ny: Float32Array;
-    /** -1 at the left edge, 1 at the right. */
     nx: Float32Array;
     count: number;
   } | null = null;
@@ -58,19 +28,13 @@ export class UpdraftBehaviour implements GlyphBehaviour {
   private hot = false;
   private gain = 0;
 
-  /**
-   * Stage of the click interaction.
-   *
-   * The fragments the dissolve throws off are the same ones the build brings
-   * back: at `hold` they are handed a target on the letterforms, and at
-   * `build` they fly to it. That is what makes the loop read as one physical
-   * event rather than a dissolve followed by an unrelated fade-in.
-   */
+  /*
+    The fragments the dissolve throws off are the same ones the build brings back:
+    at `hold` they are handed a target on the letterforms, and at `build` they fly to it.
+  */
   private stage: "idle" | "dissolve" | "hold" | "build" = "idle";
   private stageAt = -1;
-  /** Target point index per particle during the build. */
   private aim: Int32Array | null = null;
-  /** 0..1, how far the dissolve front has travelled. Read by the section. */
   ruptureProgress = 0;
 
   enter(): void {
@@ -81,7 +45,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     this.hot = false;
   }
 
-  /** The headline breaking apart under a click. */
   rupture(now: number): void {
     if (this.stage !== "idle") return;
     this.stage = "dissolve";
@@ -101,7 +64,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     this.points = null;
   }
 
-  /** Resample the headline's ink. Cheap enough to redo when it moves. */
   private ensurePoints(s: GlyphSurface): void {
     if (this.points || !this.source) return;
     const els = this.source();
@@ -127,7 +89,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     }
 
     // Normalised against the ink's own bounds, so the dissolve starts at the
-    // highest point of the letterforms rather than at the element's box top.
     const hSpan = bottom - top || 1;
     const wSpan = (right - left) / 2 || 1;
     const midX = (left + right) / 2;
@@ -154,7 +115,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     const target = this.hot ? 1 : 0;
     this.gain += (target - this.gain) * Math.min(1, dt * (this.hot ? 7 : 2.6));
 
-    // Dissolve front: 0 at the top of the ink, 1 once it has crossed.
     let front = -1;
     let build = -1;
     const pts0 = this.points;
@@ -173,7 +133,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       if (now - this.stageAt >= HOLD_MS) {
         this.stage = "build";
         this.stageAt = now;
-        // Hand every airborne character a place to return to.
         if (pts0) {
           if (!this.aim || this.aim.length !== p.capacity) {
             this.aim = new Int32Array(p.capacity);
@@ -185,7 +144,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       }
     } else if (this.stage === "build") {
       build = Math.min(1, (now - this.stageAt) / BUILD_MS);
-      // The mask fills back from the top as the characters land.
       this.ruptureProgress = 1 - build;
       if (build >= 1) {
         this.stage = "idle";
@@ -195,12 +153,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       }
     }
 
-    /*
-      Reconstruction. Rather than emitting anything new, the characters still
-      in the air are pulled onto the letterforms, and each one fades out only
-      once the rebuilt type has reached its row -- so the field hands the
-      shape back to the real text instead of both being visible at once.
-    */
     if (build >= 0 && pts0 && this.aim) {
       const k = 1 - Math.pow(1 - build, 3);
       for (let i = 0; i < p.count; i++) {
@@ -229,11 +181,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
         let k = (Math.random() * pts.count) | 0;
 
         if (front >= 0) {
-          /*
-            Only ink the front has already reached may leave, and it leaves
-            most heavily just behind the front. That is what makes the
-            headline come apart from the top downward instead of all at once.
-          */
           let attempt = 0;
           while (attempt < 6 && pts.ny[k] > front) {
             k = (Math.random() * pts.count) | 0;
@@ -241,11 +188,8 @@ export class UpdraftBehaviour implements GlyphBehaviour {
           }
           if (pts.ny[k] > front) continue;
         } else if (s.pointerInside) {
-          // Bias emission toward the cursor so the current answers the
-          // pointer instead of pouring off the whole line at once.
           let best = k;
           let bestD = Infinity;
-          // Three candidates is enough to bias without the cost of a sort.
           for (let a = 0; a < 3; a++) {
             const c = (Math.random() * pts.count) | 0;
             const d = Math.abs(pts.x[c] - s.px);
@@ -265,19 +209,10 @@ export class UpdraftBehaviour implements GlyphBehaviour {
         p.y[i] = pts.y[k] + (Math.random() - 0.5) * 6;
 
         if (front >= 0) {
-          /*
-            One coherent flow rather than a radial burst: everything travels
-            up, and outward in proportion to how far from centre it started,
-            so the field shears along the letterforms' own structure. Ink
-            nearer the front leaves fastest, which keeps the unravelling
-            legible as a direction.
-          */
           const lead = 1 - Math.min(1, front - pts.ny[k]);
           p.vx[i] = pts.nx[k] * 150 + (Math.random() - 0.5) * 70;
           p.vy[i] = -(140 + lead * 320 + Math.random() * 120);
         } else {
-          // Rough, not laminar: wide spread in both speed and lateral drift
-          // so the column shears and characters cut across each other.
           p.vx[i] = (Math.random() - 0.5) * 90;
           p.vy[i] = -(40 + Math.random() * 190);
         }
@@ -308,8 +243,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       p.rot[i] += p.vrot[i] * dt;
 
       if (build < 0) {
-        // Lateral drift bleeds off faster than the climb, so characters fan
-        // out near the letterforms and straighten as they rise.
         p.vx[i] *= Math.pow(0.25, dt);
         p.vy[i] *= Math.pow(0.55, dt);
         p.targetAlpha[i] *= Math.pow(0.35, dt);

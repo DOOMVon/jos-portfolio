@@ -1,13 +1,9 @@
-/**
- * Structure-of-arrays particle buffer.
- *
- * One allocation for the life of the page. Nothing inside the animation loop
- * ever allocates, which is what keeps the GC out of the frame budget at
- * 2400 particles.
- */
+/*
+  One allocation for the life of the page. Nothing inside the animation loop
+  ever allocates, which is what keeps the GC out of the frame budget at 2400 particles.
+*/
 export interface ParticleBuffer {
   capacity: number;
-  /** Number of particles currently in play. */
   count: number;
 
   x: Float32Array;
@@ -15,11 +11,9 @@ export interface ParticleBuffer {
   vx: Float32Array;
   vy: Float32Array;
 
-  /** Target position for spring-seeking phases. */
   tx: Float32Array;
   ty: Float32Array;
 
-  /** Resting position, used by the hero to spring back after a disturbance. */
   hx: Float32Array;
   hy: Float32Array;
 
@@ -27,23 +21,16 @@ export interface ParticleBuffer {
   vrot: Float32Array;
   scale: Float32Array;
   alpha: Float32Array;
-  /** Alpha the particle is easing towards. */
   targetAlpha: Float32Array;
 
   /** Index into the glyph atlas. */
   glyph: Uint16Array;
-  /** Timestamp of the last glyph swap, ms. */
   lastSwap: Float32Array;
-  /** Whether this particle has already taken its ripple impulse. */
   hit: Uint8Array;
-  /** Seconds before this particle starts falling during the collapse. */
   delay: Float32Array;
 
-  /** Stable per-particle randomness in [0,1). */
   seed: Float32Array;
-  /** Position along the field curve in [0,1). */
   u: Float32Array;
-  /** Pseudo depth in [0,1), drives scale, alpha and glyph weight. */
   depth: Float32Array;
 }
 
@@ -83,7 +70,6 @@ export function createParticles(capacity: number): ParticleBuffer {
   return p;
 }
 
-/** Reset transient state without touching identity (seed, u, glyph). */
 export function resetMotion(p: ParticleBuffer): void {
   p.vx.fill(0);
   p.vy.fill(0);
