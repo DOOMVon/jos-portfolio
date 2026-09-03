@@ -1,3 +1,4 @@
+import { BlogsSection } from "@/components/blogs/BlogsSection";
 import { Hero } from "@/components/hero/Hero";
 import { IntroSequence } from "@/components/intro/IntroSequence";
 import { MalvinSection } from "@/components/malvin/MalvinSection";
@@ -23,6 +24,7 @@ export default function Home() {
     >
       <MalvinSection />
       <WorksSection />
+      <BlogsSection />
     </IntroSequence>
   );
 }

@@ -9,8 +9,8 @@ import { useScramble } from "@/lib/scramble";
 const ITEMS = [
   { label: "HOME", href: "#top", target: "top", current: true },
   { label: "MALVIN", href: "#malvin", target: "malvin", current: false },
-  { label: "WORKS", href: "/works", target: null, current: false },
-  { label: "BLOGS", href: "/blogs", target: null, current: false },
+  { label: "WORKS", href: "#works", target: "works", current: false },
+  { label: "BLOGS", href: "#blogs", target: "blogs", current: false },
   { label: "CONTACT", href: "/contact", target: null, current: false },
 ] as const;
 

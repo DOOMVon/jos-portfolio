@@ -71,6 +71,17 @@
   /* Scroll distance spent on each step between tiles. */
   --works-step: 78vh;
 
+  /* Blogs. The book is a designed object on the page, not a full-bleed panel. */
+  /*
+    Constrained by height as well as width. A width-only rule makes the book
+    680px tall on a 768px screen, which is more than the stage has after the
+    header and margins -- 1366x768 would have clipped it.
+  */
+  --book-w: min(88vw, 1020px, calc((100vh - 210px) * 1.5));
+  --book-ratio: 3 / 2;
+  --page-pad: clamp(18px, 2vw, 40px);
+  --blogs-step: 85vh;
+
   --overlay-pad: clamp(24px, 3.2vw, 56px);
   --overlay-max: 820px;
 

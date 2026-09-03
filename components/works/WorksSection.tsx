@@ -30,7 +30,7 @@ import { WorkDetail } from "./WorkDetail";
  * timer firing: the threshold is the moment the carousel decides the user has
  * settled, not the moment something snaps.
  */
-const IDLE_MS = 1500;
+const IDLE_MS = 2500;
 /**
  * Scroll delta required to count as real movement.
  *
