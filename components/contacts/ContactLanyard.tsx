@@ -20,13 +20,29 @@ import { ID_CARD } from "@/lib/contacts/content";
  * untouched card costs nothing per frame.
  */
 
-const NODES = 14;
+const NODES = 16;
 const GRAVITY = 1900;
 const DAMPING = 0.986;
-/** Constraint passes per frame. More is stiffer, not springier. */
-const PASSES = 14;
-/** Below this speed the rope is considered at rest. */
-const REST = 0.6;
+/** Constraint passes per step. More is stiffer, not springier. */
+const PASSES = 12;
+
+/**
+ * Fixed physics timestep.
+ *
+ * Verlet carries velocity as the previous frame's displacement, so a varying
+ * dt injects energy into the system. Frame timing varies most while the page
+ * is scrolling, which is why the card appeared to react to scroll: scroll
+ * velocity never touched it, but scroll-induced jitter destabilised the
+ * integrator. Stepping at a fixed rate and accumulating real time decouples
+ * the two completely, and leaves the physics feel unchanged.
+ */
+const STEP = 1 / 120;
+/** Cap on catch-up steps, so a stalled tab cannot spiral. */
+const MAX_STEPS = 8;
+
+/** Ribbon width in px. A conference lanyard, not a cord. */
+const RIBBON = 26;
+const RIBBON_TEXT = "MALVIN'S PORTO   \u2014   ";
 
 interface Rope {
   x: Float32Array;
@@ -46,7 +62,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
   const grabDX = useRef(0);
   const grabDY = useRef(0);
   const pointer = useRef({ x: 0, y: 0 });
-  const settled = useRef(0);
+  const accumulator = useRef(0);
 
   /**
    * Rope length is derived from the card, not from a fraction of the box.
@@ -92,7 +108,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       const ctx = canvas.getContext("2d");
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
       build(w, h, card.getBoundingClientRect().height || h * 0.5);
-      settled.current = 0;
+      accumulator.current = 0;
     };
 
     measure();
@@ -100,9 +116,9 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
     observer.observe(wrap);
     observer.observe(card);
 
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
+    const root = getComputedStyle(document.documentElement);
+    const fg = root.getPropertyValue("--fg").trim() || "#f5f5f0";
+    const mono = root.getPropertyValue("--font-utility").trim() || "monospace";
 
     const place = () => {
       const r = rope.current;
@@ -117,16 +133,10 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       }deg)`;
     };
 
-    const step = (_now: number, dt: number) => {
+    /** One fixed-size physics step. */
+    const simulate = () => {
       const r = rope.current;
       if (!r) return;
-
-      if (reducedMotion) {
-        place();
-        return;
-      }
-
-      const clamped = Math.min(dt, 1 / 40);
 
       for (let i = 1; i < NODES; i++) {
         const vx = (r.x[i] - r.px[i]) * DAMPING;
@@ -134,10 +144,9 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         r.px[i] = r.x[i];
         r.py[i] = r.y[i];
         r.x[i] += vx;
-        r.y[i] += vy + GRAVITY * clamped * clamped;
+        r.y[i] += vy + GRAVITY * STEP * STEP;
       }
 
-      // Anchor at the top; the grabbed node follows the pointer.
       r.x[0] = w / 2;
       r.y[0] = 0;
       if (dragging.current) {
@@ -165,44 +174,138 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         r.x[0] = w / 2;
         r.y[0] = 0;
       }
+    };
 
-      // Sleep once it stops moving.
-      let motion = 0;
-      for (let i = 1; i < NODES; i++) {
-        motion += Math.abs(r.x[i] - r.px[i]) + Math.abs(r.y[i] - r.py[i]);
+    /**
+     * The ribbon: a filled band built from perpendicular offsets along the
+     * rope, with the repeating title printed along its centreline. Each
+     * character is placed at its own arc-length position and rotated to the
+     * local tangent, so the type bends with the fabric instead of floating
+     * over it.
+     */
+    const drawRibbon = (ctx: CanvasRenderingContext2D) => {
+      const r = rope.current;
+      if (!r) return;
+
+      const half = RIBBON / 2;
+      const lx: number[] = [];
+      const ly: number[] = [];
+      const rx: number[] = [];
+      const ry: number[] = [];
+
+      for (let i = 0; i < NODES; i++) {
+        const ax = i === 0 ? r.x[1] - r.x[0] : r.x[i] - r.x[i - 1];
+        const ay = i === 0 ? r.y[1] - r.y[0] : r.y[i] - r.y[i - 1];
+        const len = Math.hypot(ax, ay) || 0.0001;
+        // Perpendicular to the local tangent.
+        const nx = -ay / len;
+        const ny = ax / len;
+        lx.push(r.x[i] + nx * half);
+        ly.push(r.y[i] + ny * half);
+        rx.push(r.x[i] - nx * half);
+        ry.push(r.y[i] - ny * half);
       }
-      settled.current = motion < REST && !dragging.current ? settled.current + 1 : 0;
+
+      ctx.beginPath();
+      ctx.moveTo(lx[0], ly[0]);
+      for (let i = 1; i < NODES; i++) ctx.lineTo(lx[i], ly[i]);
+      for (let i = NODES - 1; i >= 0; i--) ctx.lineTo(rx[i], ry[i]);
+      ctx.closePath();
+      ctx.fillStyle = fg;
+      ctx.fill();
+
+      // Woven edges: two hairlines just inside the band.
+      ctx.strokeStyle = "rgba(24,24,24,0.22)";
+      ctx.lineWidth = 1;
+      for (const [ex, ey] of [
+        [lx, ly],
+        [rx, ry],
+      ] as Array<[number[], number[]]>) {
+        ctx.beginPath();
+        for (let i = 0; i < NODES; i++) {
+          const t = i / (NODES - 1);
+          const px = ex[i] + (r.x[i] - ex[i]) * 0.22;
+          const py = ey[i] + (r.y[i] - ey[i]) * 0.22;
+          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          void t;
+        }
+        ctx.stroke();
+      }
+
+      // Cumulative arc length, so characters advance along the fabric.
+      const acc: number[] = [0];
+      for (let i = 1; i < NODES; i++) {
+        acc.push(acc[i - 1] + Math.hypot(r.x[i] - r.x[i - 1], r.y[i] - r.y[i - 1]));
+      }
+      const total = acc[NODES - 1];
+
+      ctx.save();
+      ctx.fillStyle = "rgba(24,24,24,0.62)";
+      ctx.font = `600 9px ${mono}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      let d = 6;
+      let k = 0;
+      while (d < total - 4) {
+        const ch = RIBBON_TEXT[k % RIBBON_TEXT.length];
+        k++;
+        const adv = ctx.measureText(ch).width + 1.2;
+
+        // Locate this character's position and tangent on the rope.
+        let i = 1;
+        while (i < NODES - 1 && acc[i] < d) i++;
+        const span = acc[i] - acc[i - 1] || 1;
+        const f = (d - acc[i - 1]) / span;
+        const cx = r.x[i - 1] + (r.x[i] - r.x[i - 1]) * f;
+        const cy = r.y[i - 1] + (r.y[i] - r.y[i - 1]) * f;
+        const angle = Math.atan2(r.y[i] - r.y[i - 1], r.x[i] - r.x[i - 1]);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Reading down the ribbon, so the type runs with the fabric.
+        ctx.rotate(angle - Math.PI / 2);
+        ctx.fillText(ch, 0, 0);
+        ctx.restore();
+
+        d += adv;
+      }
+      ctx.restore();
+    };
+
+    const step = (_now: number, dt: number) => {
+      const r = rope.current;
+      if (!r) return;
+
+      if (reducedMotion) {
+        place();
+        return;
+      }
+
+      // Accumulate real time and spend it in fixed steps.
+      accumulator.current = Math.min(accumulator.current + dt, STEP * MAX_STEPS);
+      let steps = 0;
+      while (accumulator.current >= STEP && steps < MAX_STEPS) {
+        simulate();
+        accumulator.current -= STEP;
+        steps++;
+      }
 
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.clearRect(0, 0, w, h);
-
-        // The strap: a flat band, not a line, so it reads as webbing.
-        ctx.strokeStyle = fg;
-        ctx.globalAlpha = 0.9;
-        ctx.lineWidth = 9;
-        ctx.lineJoin = "round";
-        ctx.lineCap = "butt";
-        ctx.beginPath();
-        ctx.moveTo(r.x[0], r.y[0]);
-        for (let i = 1; i < NODES; i++) ctx.lineTo(r.x[i], r.y[i]);
-        ctx.stroke();
-
-        // A single hairline down the centre: the site's registration language,
-        // enough detail to stop the strap reading as a plain bar.
-        ctx.globalAlpha = 0.22;
-        ctx.strokeStyle = "#181818";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(r.x[0], r.y[0]);
-        for (let i = 1; i < NODES; i++) ctx.lineTo(r.x[i], r.y[i]);
-        ctx.stroke();
-
-        // Clip hardware where the strap meets the card.
-        ctx.globalAlpha = 1;
+        drawRibbon(ctx);
+        // Clip hardware where the ribbon meets the card.
         ctx.fillStyle = fg;
-        ctx.fillRect(r.x[NODES - 1] - 11, r.y[NODES - 1] - 6, 22, 9);
-        ctx.globalAlpha = 1;
+        ctx.fillRect(r.x[NODES - 1] - RIBBON / 2 - 3, r.y[NODES - 1] - 5, RIBBON + 6, 10);
+        ctx.strokeStyle = "rgba(24,24,24,0.3)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+          r.x[NODES - 1] - RIBBON / 2 - 2.5,
+          r.y[NODES - 1] - 4.5,
+          RIBBON + 5,
+          9
+        );
       }
 
       place();

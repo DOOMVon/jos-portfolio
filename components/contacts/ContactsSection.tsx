@@ -100,9 +100,29 @@ export function ContactsSection() {
   const rupture = useCallback(() => {
     const s = surfaceRef.current;
     const d = draftRef.current;
-    if (!s || !d) return;
-    d.rupture();
+    const headline = headlineRef.current;
+    if (!s || !d || !headline) return;
+
+    d.rupture(performance.now());
     s.run();
+
+    /*
+      Mirror the dissolve front onto the real type. The behaviour owns the
+      progress; this just publishes it as a CSS variable driving the mask, so
+      the DOM letterforms erase from the top at exactly the rate the glyphs
+      are released. Written straight to style, never through React state.
+    */
+    let raf = 0;
+    const follow = () => {
+      headline.style.setProperty("--rupture", String(d.ruptureProgress));
+      if (d.ruptureProgress > 0) {
+        raf = requestAnimationFrame(follow);
+      } else {
+        headline.style.setProperty("--rupture", "0");
+        cancelAnimationFrame(raf);
+      }
+    };
+    raf = requestAnimationFrame(follow);
   }, []);
 
   return (
