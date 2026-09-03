@@ -29,6 +29,19 @@ import { BookPage, type StrokeStore } from "./BookPage";
 const OPEN_SPAN = 0.1;
 const CLOSE_SPAN = 0.1;
 
+/**
+ * Stillness before the book settles onto a page.
+ *
+ * Scroll maps continuously onto page position, so without this the book comes
+ * to rest wherever the scroll happens to stop -- which is almost always
+ * part-way through a turn. That left the page permanently "turning", and the
+ * pencil, which needs a still surface, was disabled nearly all the time.
+ *
+ * Only the rendering settles. Scroll position stays the source of truth and
+ * re-syncs the moment the reader moves again, so nothing fights their input.
+ */
+const SETTLE_MS = 170;
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -53,9 +66,12 @@ export function BlogsSection() {
 
   const spreadRef = useRef(0);
   const turningRef = useRef(false);
+  const openedRef = useRef(false);
+  const readRef = useRef(0);
+  const lastScroll = useRef(0);
+  const lastY = useRef(0);
   const drawingRef = useRef(false);
   const velocity = useRef(0);
-  const lastTurn = useRef(0);
 
   /**
    * Every page's marks, keyed by page id and held in a ref.
@@ -100,6 +116,19 @@ export function BlogsSection() {
 
   useEffect(() => () => {
     document.body.style.overflow = "";
+  }, []);
+
+  // Timestamp of the last real scroll, used to decide when the book settles.
+  useEffect(() => {
+    lastY.current = window.scrollY;
+    lastScroll.current = performance.now();
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - lastY.current) < 2) return;
+      lastY.current = window.scrollY;
+      lastScroll.current = performance.now();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   // ---- glyph trail -------------------------------------------------------
@@ -216,17 +245,28 @@ export function BlogsSection() {
         book.dataset.cover =
           coverOpen < 0.02 ? "closed" : coverOpen < 0.5 ? "lifting" : "open";
       }
-      if ((coverOpen > 0.98) !== opened) setOpened(coverOpen > 0.98);
+      // Mirrored in a ref: the frame loop's closure never sees fresh state,
+      // so comparing against `opened` directly fired setState every frame.
+      const isOpen = coverOpen > 0.98;
+      if (isOpen !== openedRef.current) {
+        openedRef.current = isOpen;
+        setOpened(isOpen);
+      }
 
       // ---- phase 2: reading ---------------------------------------------
       const readSpan = 1 - OPEN_SPAN - CLOSE_SPAN;
-      const read = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
+      const raw = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
 
-      const prev = lastTurn.current;
-      lastTurn.current = read;
+      // Settle onto a whole page once scrolling stops.
+      const settled = now - lastScroll.current > SETTLE_MS;
+      const target = settled ? Math.round(raw) : raw;
+      const prev = readRef.current;
+      readRef.current += (target - prev) * (reducedMotion ? 1 : Math.min(1, dt * 9));
+      const read = readRef.current;
+
       velocity.current = dt > 0 ? (read - prev) / dt / 8 : 0;
 
-      const s = Math.min(turns, Math.floor(read));
+      const s = Math.min(turns, Math.floor(read + 0.0005));
       const t = clamp(read - s, 0, 1);
 
       if (s !== spreadRef.current) {
@@ -234,7 +274,9 @@ export function BlogsSection() {
         setSpread(s);
       }
 
-      const isTurning = t > 0.002 && t < 0.998;
+      // A wider dead zone than the animation needs: a page a fraction of a
+      // degree from flat is a page you should be able to draw on.
+      const isTurning = t > 0.01 && t < 0.99;
       if (isTurning !== turningRef.current) {
         turningRef.current = isTurning;
         setTurning(isTurning);
@@ -261,7 +303,7 @@ export function BlogsSection() {
     // `opened` is read through the setter guard above; listing it would
     // resubscribe the loop on every cover state change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turns]);
+  }, [turns, reducedMotion]);
 
   /*
     Spread S shows pages 2S and 2S+1 side by side, so the book reads

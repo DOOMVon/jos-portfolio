@@ -1061,6 +1061,12 @@ body[data-intro="running"] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   transform-style: preserve-3d;
+  /*
+    Above the opened cover. Without this the spread is z-index auto, the
+    cover drops to 1 once open, and its plain inside face paints over the
+    left page -- which is the blank unruled page, not a missing page.
+  */
+  z-index: 2;
 }
 
 /*
@@ -1222,6 +1228,8 @@ body[data-intro="running"] {
 
 .leaf__face--back {
   transform: rotateY(180deg);
+  /* Never the drawing surface; the front face owns pointer input. */
+  pointer-events: none;
 }
 
 .leaf__face--front .bpage {
