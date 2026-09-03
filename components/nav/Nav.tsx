@@ -11,7 +11,7 @@ const ITEMS = [
   { label: "MALVIN", href: "#malvin", target: "malvin", current: false },
   { label: "WORKS", href: "#works", target: "works", current: false },
   { label: "BLOGS", href: "#blogs", target: "blogs", current: false },
-  { label: "CONTACT", href: "/contact", target: null, current: false },
+  { label: "CONTACT", href: "#contacts", target: "contacts", current: false },
 ] as const;
 
 function NavItem({
