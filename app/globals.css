@@ -1017,9 +1017,17 @@ body[data-intro="running"] {
 
 .blogs__hint {
   position: absolute;
-  left: var(--margin);
+  left: 50%;
+  transform: translateX(-50%);
   bottom: calc(var(--grid) * 3);
-  color: var(--fg-muted);
+  color: var(--fg-metadata);
+  white-space: nowrap;
+}
+
+/* Only meaningful once there is a page to draw on. */
+.book[data-open="false"] ~ .blogs__hint,
+.blogs__stage:has(.book[data-open="false"]) .blogs__hint {
+  opacity: 0;
 }
 
 .blogs__glyphs {
@@ -1055,18 +1063,55 @@ body[data-intro="running"] {
   transform-style: preserve-3d;
 }
 
+/* Shut: the cover is the whole object. */
+.book[data-closed="true"] .book__spread {
+  visibility: hidden;
+}
+
 /* ---- pages ----------------------------------------------------------- */
 
-.page {
+.bpage {
   position: relative;
   overflow: hidden;
   background: var(--fg);
   color: var(--bg);
   border: var(--hairline-w) solid var(--fg);
   padding: var(--page-pad);
+
+  /*
+    One ruling unit governs the whole page. Every line box on the page is
+    exactly this tall and every vertical margin is a multiple of it, so text
+    baselines land on the ruling at any viewport instead of being nudged into
+    place per screenshot. Headings take two units rather than a larger
+    line-height, which would break the grid.
+  */
+  --rule: clamp(21px, 2.3vh, 30px);
+  --body-size: clamp(0.78rem, 1vh, 0.9rem);
 }
 
-.page[data-side="left"] {
+/*
+  The rules are drawn at the text baseline, not at the bottom of the line
+  box. For a line box of height R and font size F the baseline sits at
+  R/2 + 0.375F from the top, which is the phase offset applied here.
+*/
+.bpage__rules {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--page-pad);
+  bottom: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--rule) - var(--hairline-w)),
+    rgba(24, 24, 24, 0.14) calc(var(--rule) - var(--hairline-w)),
+    rgba(24, 24, 24, 0.14) var(--rule)
+  );
+  background-position: 0 calc(var(--rule) * 0.5 + var(--body-size) * 0.375);
+  pointer-events: none;
+}
+
+.bpage[data-side="left"] {
   border-right: none;
 }
 
@@ -1076,73 +1121,60 @@ body[data-intro="running"] {
   opacity: 0.92;
 }
 
-/*
-  Ruled lines. A repeating gradient is the mechanism, not the look: it draws
-  hairlines at the body leading, which is what gives the page its structure.
-*/
-.page__rules {
-  position: absolute;
-  inset: var(--page-pad) 0 0;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(1.7em - var(--hairline-w)),
-    rgba(24, 24, 24, 0.13) calc(1.7em - var(--hairline-w)),
-    rgba(24, 24, 24, 0.13) 1.7em
-  );
-  pointer-events: none;
-}
-
-.page__content {
+.bpage__content {
   position: relative;
   z-index: 1;
-  /* Sit the text on the rules rather than between them. */
-  line-height: 1.7em;
+  font-size: var(--body-size);
+  /* Every child inherits the ruling unit as its line box. */
+  line-height: var(--rule);
 }
 
-.page__lede {
-  margin: 0 0 1.7em;
+.bpage__lede {
+  margin: 0 0 var(--rule);
   font-family: var(--font-display);
-  font-size: clamp(1.3rem, 2.2vw, 2rem);
+  font-size: clamp(1.1rem, 2.4vh, 1.7rem);
   font-weight: 500;
   letter-spacing: -0.02em;
-  line-height: 1.7em;
+  /* Two ruling units, so the next baseline is still on the grid. */
+  line-height: calc(var(--rule) * 2);
 }
 
-.page__index,
-.page__meta,
-.page__note {
+.bpage__index,
+.bpage__meta,
+.bpage__note {
   margin: 0;
   font-family: var(--font-utility);
-  font-size: var(--step--1);
+  font-size: calc(var(--body-size) * 0.85);
   letter-spacing: var(--tracking-utility);
   color: rgba(24, 24, 24, 0.55);
-  line-height: 1.7em;
+  line-height: var(--rule);
 }
 
-.page__title {
+.bpage__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+  font-size: clamp(0.95rem, 1.9vh, 1.35rem);
   font-weight: 500;
   letter-spacing: -0.02em;
-  line-height: 1.7em;
+  line-height: calc(var(--rule) * 2);
 }
 
-.page__excerpt,
-.page__body {
+.bpage__excerpt,
+.bpage__body {
   margin: 0;
-  font-size: var(--step-0);
-  line-height: 1.7em;
+  font-size: var(--body-size);
+  line-height: var(--rule);
 }
 
-.page__rule {
+.bpage__rule {
   border: 0;
-  border-top: var(--hairline-w) solid rgba(24, 24, 24, 0.32);
-  margin: 1.7em 0;
+  border-top: var(--hairline-w) solid rgba(24, 24, 24, 0.34);
+  /* Occupies exactly one ruling unit so nothing after it drifts. */
+  height: var(--rule);
+  margin: 0;
 }
 
-.page__ink {
+.bpage__ink {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1151,11 +1183,11 @@ body[data-intro="running"] {
   touch-action: pan-y;
 }
 
-.page__ink[data-drawable="true"] {
+.bpage__ink[data-drawable="true"] {
   cursor: crosshair;
 }
 
-.page__ink[data-drawable="false"] {
+.bpage__ink[data-drawable="false"] {
   pointer-events: none;
 }
 
@@ -1183,7 +1215,7 @@ body[data-intro="running"] {
   transform: rotateY(180deg);
 }
 
-.leaf__face .page {
+.leaf__face .bpage {
   border-left: none;
 }
 
@@ -1277,10 +1309,10 @@ body[data-intro="running"] {
   .book__spread {
     grid-template-columns: 1fr;
   }
-  .page[data-side="left"] {
+  .bpage[data-side="left"] {
     display: none;
   }
-  .page[data-side="left"].page--empty {
+  .bpage[data-side="left"].bpage--empty {
     display: none;
   }
   .leaf,

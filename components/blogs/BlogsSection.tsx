@@ -194,6 +194,13 @@ export function BlogsSection() {
         // returns the open spread to centre.
         book.style.transform = `translateX(${-25 * (1 - coverOpen)}%)`;
         book.dataset.open = String(coverOpen > 0.98);
+        /*
+          A shut book is one page wide, so its pages must not exist beside the
+          cover. Driving this off the same coverOpen value the cover uses
+          keeps the two in lockstep -- there is no combination of flags that
+          can produce a closed cover with a page showing next to it.
+        */
+        book.dataset.closed = String(coverOpen < 0.02);
       }
       if ((coverOpen > 0.98) !== opened) setOpened(coverOpen > 0.98);
 
@@ -293,9 +300,7 @@ export function BlogsSection() {
                 onDrawStart={onDrawStart}
                 onDrawEnd={onDrawEnd}
               />
-            ) : (
-              <div className="page page--empty" />
-            )}
+            ) : null}
 
             {slots.under ? (
               <BookPage
@@ -307,9 +312,7 @@ export function BlogsSection() {
                 onDrawStart={onDrawStart}
                 onDrawEnd={onDrawEnd}
               />
-            ) : (
-              <div className="page page--empty" />
-            )}
+            ) : null}
 
             {/* The turning leaf. Front is the page leaving, back is the one
                 arriving on the left. */}

@@ -7,6 +7,11 @@ import type { Page } from "@/lib/blogs/content";
 /**
  * One notebook page.
  *
+ * Class prefix is `bpage`, deliberately not `page`: the landing viewport is
+ * already `.page`, and a notebook rule declared later in the stylesheet
+ * silently repainted the whole landing page light. Same-named classes across
+ * unrelated sections is the bug, so the name is scoped here.
+ *
  * The written content is real DOM text sitting on ruled lines. Above it is a
  * canvas the visitor can draw on with the left button and erase with the
  * right.
@@ -183,16 +188,16 @@ export function BookPage({
   };
 
   return (
-    <div className="page" data-side={side} ref={boxRef}>
-      <div className="page__rules" aria-hidden="true" />
+    <div className="bpage" data-side={side} ref={boxRef}>
+      <div className="bpage__rules" aria-hidden="true" />
 
-      <div className="page__content">
+      <div className="bpage__content">
         {page.kind === "intro" ? (
           <>
-            <h3 className="page__lede">
+            <h3 className="bpage__lede">
               <Scrambled text="my blogs" />
             </h3>
-            <p className="page__note">
+            <p className="bpage__note">
               A running notebook. Entries are added as they are written.
             </p>
           </>
@@ -200,13 +205,13 @@ export function BookPage({
 
         {page.kind === "post" ? (
           <>
-            <p className="page__index">
+            <p className="bpage__index">
               <Scrambled text={String(page.index + 1).padStart(2, "0")} />
             </p>
-            <h3 className="page__title">
+            <h3 className="bpage__title">
               <Scrambled text={page.post.title} />
             </h3>
-            <p className="page__meta">
+            <p className="bpage__meta">
               <Scrambled
                 text={[page.post.date, page.post.category]
                   .filter(Boolean)
@@ -214,11 +219,11 @@ export function BookPage({
               />
             </p>
             {page.post.excerpt ? (
-              <p className="page__excerpt">{page.post.excerpt}</p>
+              <p className="bpage__excerpt">{page.post.excerpt}</p>
             ) : null}
-            <hr className="page__rule" />
+            <hr className="bpage__rule" />
             {page.post.content?.map((paragraph, i) => (
-              <p className="page__body" key={i}>
+              <p className="bpage__body" key={i}>
                 {paragraph}
               </p>
             ))}
@@ -228,7 +233,7 @@ export function BookPage({
 
       <canvas
         ref={canvasRef}
-        className="page__ink"
+        className="bpage__ink"
         data-drawable={drawable}
         onPointerDown={down}
         onPointerMove={move}
