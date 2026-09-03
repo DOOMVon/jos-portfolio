@@ -1063,8 +1063,17 @@ body[data-intro="running"] {
   transform-style: preserve-3d;
 }
 
-/* Shut: the cover is the whole object. */
-.book[data-closed="true"] .book__spread {
+/*
+  Cover states. Shut, the book is a single object and no page exists beside
+  it. While the cover is lifting, only the right page is uncovered -- the left
+  half is not inside the book until the cover has swung past the spine, which
+  is what stopped a page appearing on the left mid-open.
+*/
+.book[data-cover="closed"] .book__spread {
+  visibility: hidden;
+}
+
+.book[data-cover="lifting"] .bpage[data-side="left"] {
   visibility: hidden;
 }
 
@@ -1215,8 +1224,12 @@ body[data-intro="running"] {
   transform: rotateY(180deg);
 }
 
-.leaf__face .bpage {
+.leaf__face--front .bpage {
   border-left: none;
+}
+
+.leaf__face--back .bpage {
+  border-right: none;
 }
 
 /* ---- the cover -------------------------------------------------------- */

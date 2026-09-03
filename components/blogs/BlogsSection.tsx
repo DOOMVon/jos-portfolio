@@ -5,7 +5,7 @@ import { ScrambleText } from "@/components/common/ScrambleText";
 import { TrailBehaviour } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { subscribe } from "@/lib/glyph/ticker";
-import { PAGES, SPREADS } from "@/lib/blogs/content";
+import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
 import { BookPage, type StrokeStore } from "./BookPage";
 
 /**
@@ -66,8 +66,11 @@ export function BlogsSection() {
    */
   const strokes = useRef<StrokeStore>(new Map()).current;
 
-  /** One turn per leaf, then the cover closes. */
-  const turns = Math.max(1, SPREADS);
+  /**
+   * Turns between spreads. Six pages make three spreads and two turns:
+   * (1,2) -> (3,4) -> (5,6). The cover close is a separate phase after them.
+   */
+  const turns = Math.max(1, SPREADS - 1);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -200,7 +203,18 @@ export function BlogsSection() {
           keeps the two in lockstep -- there is no combination of flags that
           can produce a closed cover with a page showing next to it.
         */
-        book.dataset.closed = String(coverOpen < 0.02);
+        /*
+          Three cover states, all derived from one value so they cannot
+          disagree:
+            closed  - the book is one object; its pages do not exist yet
+            lifting - the cover is still over the right half, so only the
+                      right page is uncovered; the left half is not inside
+                      the book yet
+            open    - the cover has passed the spine and its inside face is
+                      the surface the left page rests on
+        */
+        book.dataset.cover =
+          coverOpen < 0.02 ? "closed" : coverOpen < 0.5 ? "lifting" : "open";
       }
       if ((coverOpen > 0.98) !== opened) setOpened(coverOpen > 0.98);
 
@@ -250,17 +264,26 @@ export function BlogsSection() {
   }, [turns]);
 
   /*
-    Book mechanics. Leaf S has front = PAGES[2S] and back = PAGES[2S+1], so
-    the spread reads left = previous leaf's back, right = this leaf's front,
-    and the page revealed as the leaf lifts is the next leaf's front.
+    Spread S shows pages 2S and 2S+1 side by side, so the book reads
+    (1,2), (3,4), (5,6).
+
+    The leaf that turns off spread S carries page 2S+1 on its front and page
+    2S+2 on its back, and lifting it uncovers page 2S+3 on the right. At rest
+    the leaf lies flat over the right half, which is why it IS the right page
+    and turning never swaps content underneath the reader.
+
+    Missing slots return a ruled blank rather than null: an empty slot showed
+    the cover's bare inside face, which is the blank unruled page in the
+    screenshots.
   */
   const slots = useMemo(() => {
-    const at = (i: number) => (i >= 0 && i < PAGES.length ? PAGES[i] : null);
+    const at = (i: number): Page =>
+      i >= 0 && i < PAGES.length ? PAGES[i] : { kind: "blank", id: `blank-${i}` };
     return {
-      left: at(spread * 2 - 1),
-      under: at(spread * 2 + 2),
-      leafFront: at(spread * 2),
-      leafBack: at(spread * 2 + 1),
+      left: at(spread * 2),
+      under: at(spread * 2 + 3),
+      leafFront: at(spread * 2 + 1),
+      leafBack: at(spread * 2 + 2),
     };
   }, [spread]);
 
@@ -290,58 +313,50 @@ export function BlogsSection() {
 
         <div className="book" ref={bookRef}>
           <div className="book__spread">
-            {slots.left ? (
-              <BookPage
-                key={slots.left.id}
-                page={slots.left}
-                side="left"
-                strokes={strokes}
-                drawable={drawable}
-                onDrawStart={onDrawStart}
-                onDrawEnd={onDrawEnd}
-              />
-            ) : null}
+            <BookPage
+              key={slots.left.id}
+              page={slots.left}
+              side="left"
+              strokes={strokes}
+              drawable={drawable}
+              onDrawStart={onDrawStart}
+              onDrawEnd={onDrawEnd}
+            />
 
-            {slots.under ? (
-              <BookPage
-                key={slots.under.id}
-                page={slots.under}
-                side="right"
-                strokes={strokes}
-                drawable={false}
-                onDrawStart={onDrawStart}
-                onDrawEnd={onDrawEnd}
-              />
-            ) : null}
+            <BookPage
+              key={slots.under.id}
+              page={slots.under}
+              side="right"
+              strokes={strokes}
+              drawable={false}
+              onDrawStart={onDrawStart}
+              onDrawEnd={onDrawEnd}
+            />
 
             {/* The turning leaf. Front is the page leaving, back is the one
                 arriving on the left. */}
             <div className="leaf" ref={leafRef}>
               <div className="leaf__face leaf__face--front">
-                {slots.leafFront ? (
-                  <BookPage
-                    key={slots.leafFront.id}
-                    page={slots.leafFront}
-                    side="right"
-                    strokes={strokes}
-                    drawable={drawable}
-                    onDrawStart={onDrawStart}
-                    onDrawEnd={onDrawEnd}
-                  />
-                ) : null}
+                <BookPage
+                  key={slots.leafFront.id}
+                  page={slots.leafFront}
+                  side="right"
+                  strokes={strokes}
+                  drawable={drawable}
+                  onDrawStart={onDrawStart}
+                  onDrawEnd={onDrawEnd}
+                />
               </div>
               <div className="leaf__face leaf__face--back">
-                {slots.leafBack ? (
-                  <BookPage
-                    key={slots.leafBack.id}
-                    page={slots.leafBack}
-                    side="left"
-                    strokes={strokes}
-                    drawable={false}
-                    onDrawStart={onDrawStart}
-                    onDrawEnd={onDrawEnd}
-                  />
-                ) : null}
+                <BookPage
+                  key={slots.leafBack.id}
+                  page={slots.leafBack}
+                  side="left"
+                  strokes={strokes}
+                  drawable={false}
+                  onDrawStart={onDrawStart}
+                  onDrawEnd={onDrawEnd}
+                />
               </div>
             </div>
           </div>
