@@ -309,7 +309,11 @@ export function WorksSection() {
               {work.category} &middot; {work.duration} &middot; {work.role} &middot;{" "}
               {work.team}
             </p>
-            {work.link ? <a href={work.link.href}>{work.link.kind}</a> : null}
+            {work.links.map((link) => (
+              <a key={link.href} href={link.href}>
+                {link.kind}
+              </a>
+            ))}
           </li>
         ))}
       </ul>

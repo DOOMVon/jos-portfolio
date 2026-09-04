@@ -105,15 +105,28 @@ export function WorkDetail({
         </div>
       </dl>
 
-      {item.link ? (
-        <a className="work-detail__link" href={item.link.href}>
-          <Line
-            text={item.link.kind}
-            revealKey={revealKey}
-            enabled={open && !reducedMotion}
-          />
-          <span aria-hidden="true"> &#8599;</span>
-        </a>
+      {item.links.length > 0 ? (
+        <ul className="work-detail__links">
+          {item.links.map((link, i) => (
+            <li key={link.href}>
+              <a
+                className="work-detail__link"
+                href={link.href}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                <Line
+                  /* Distinct key per row: two DOCUMENTATION links on the same
+                     item would otherwise share a reveal and decode in step. */
+                  text={link.kind}
+                  revealKey={`${revealKey}:${i}`}
+                  enabled={open && !reducedMotion}
+                />
+                <span aria-hidden="true"> &#8599;</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

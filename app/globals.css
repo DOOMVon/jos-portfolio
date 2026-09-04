@@ -795,6 +795,17 @@ body[data-intro="running"] {
   color: var(--fg);
 }
 
+/* Stacked, so two links never read as one run-on label. */
+.work-detail__links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--grid);
+}
+
 .work-detail__link {
   display: inline-block;
   color: var(--fg);
