@@ -18,7 +18,12 @@ const DETAIL_DEPTH = 2.1;
   How hard the stack counterweights itself. The diagonal is anchored on the selected tile,
   so at the first item every other tile trails one way and the composition is badly lopsided.
 */
-const BALANCE = 0.22;
+/*
+  Normalised against the list's own length. Tuned as a raw multiple of the
+  index it scaled with the item count -- fine at six works, but at thirteen it
+  shoved the selected tile 277px off centre.
+*/
+const BALANCE = 0.55;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -178,7 +183,8 @@ export function WorksSection() {
       const tierY = Math.min(h * (narrow ? 0.035 : 0.055), 58);
 
       // Horizontal counterweight only. The tiers are symmetric, so there is
-      const originX = (index - last / 2) * BALANCE * stepX;
+      const mid = last / 2 || 1;
+      const originX = ((index - mid) / mid) * BALANCE * stepX;
       const maxDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
 
       for (let i = 0; i < WORKS.length; i++) {
