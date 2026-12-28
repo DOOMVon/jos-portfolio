@@ -7,7 +7,7 @@ import { GlyphSurface } from "@/lib/glyph/surface";
 import { createLoop } from "@/lib/glyph/ticker";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { setCount } from "@/lib/header";
-import { useReducedMotion } from "@/lib/media";
+import { inSight, useReducedMotion } from "@/lib/media";
 import { paper } from "@/lib/theme";
 import { WORKS } from "@/lib/works/content";
 import { WorkDetail } from "./WorkDetail";
@@ -54,8 +54,8 @@ export function WorksSection() {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         setLoaded((n) => Math.max(n, AHEAD));
         io.disconnect();
       },
@@ -141,9 +141,10 @@ export function WorksSection() {
 
     let inView = false;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !inView) lastMove.current = performance.now();
-        inView = entry.isIntersecting;
+      (entries) => {
+        const now = inSight(entries);
+        if (now && !inView) lastMove.current = performance.now();
+        inView = now;
         if (inView) loop.wake();
         else loop.sleep();
       },

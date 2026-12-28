@@ -5,7 +5,7 @@ import { ScrambleText } from "@/components/common/ScrambleText";
 import { createLoop } from "@/lib/glyph/ticker";
 import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
 import { setCount } from "@/lib/header";
-import { useMediaQuery, useReducedMotion } from "@/lib/media";
+import { inSight, useMediaQuery, useReducedMotion } from "@/lib/media";
 import { BookPage, type StrokeStore } from "./BookPage";
 
 const OPEN_SPAN = 0.1;
@@ -98,8 +98,8 @@ export function BlogsSection() {
 
     let inView = false;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        inView = entry.isIntersecting;
+      (entries) => {
+        inView = inSight(entries);
         if (inView) loop.wake();
         else loop.sleep();
       },

@@ -151,8 +151,10 @@ export const PORTRAIT = {
   lamp: { x: -0.05, y: 0.12, height: 0.85 },
   /** Seconds the light keeps moving on its own. */
   drift: 9,
-  /** Pixels per second. Faster than this pushes the letters. */
-  sweep: 900,
+  /** How the letters part around a moving hand: how wide and how far as shares of the picture, and how fast they close. */
+  part: { reach: 0.17, spread: 0.085, close: 2.4 },
+  /** Pixels per second. Faster than this also throws them. */
+  sweep: 1900,
   reach: 0.2,
   heal: { k: 46, c: 9.5 },
   rewrite: 0.55,

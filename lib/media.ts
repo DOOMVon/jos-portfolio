@@ -31,3 +31,7 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
 
 export const useReducedMotion = () => useMediaQuery(REDUCED);
 export const prefersReducedMotion = () => query(REDUCED).matches;
+
+/** A busy page reports several changes at once, oldest first. Only the last is true now. */
+export const inSight = (entries: IntersectionObserverEntry[]): boolean =>
+  entries[entries.length - 1].isIntersecting;

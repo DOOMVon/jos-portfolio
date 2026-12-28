@@ -84,7 +84,7 @@ function shade(
   lx: number,
   ly: number,
   shape: number,
-  melt: number,
+  melt: number
 ): number {
   const { ambient, gain, lamp } = PORTRAIT;
   const ax = lx - u;
@@ -165,6 +165,8 @@ export class Portrait {
   private handX = 0;
   private handY = 0;
   private handAt = 0;
+  /** How open the letters are around the hand. Moving opens them, resting lets them close. */
+  private stir = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -227,7 +229,7 @@ export class Portrait {
     if (!this.source) return;
     const cols = Math.max(
       PORTRAIT.minCols,
-      Math.min(PORTRAIT.maxCols, Math.round(width / PORTRAIT.cell)),
+      Math.min(PORTRAIT.maxCols, Math.round(width / PORTRAIT.cell))
     );
     if (cols === this.cols) return;
 
@@ -297,7 +299,7 @@ export class Portrait {
     this.wake();
   }
 
-  /** The hand: slow moves the light, fast sweeps the characters aside. */
+  /** The hand carries the light and parts the letters as it moves. A fast sweep throws them. */
   hand(x: number, y: number, at: number): void {
     const frame = this.pose?.frame;
     if (!frame) return;
@@ -311,7 +313,18 @@ export class Portrait {
     this.handX = x;
     this.handY = y;
     this.handAt = at;
-    if (Math.hypot(vx, vy) > PORTRAIT.sweep) this.push(x, y, vx * 0.45, vy * 0.45, 60);
+    const speed = Math.hypot(vx, vy);
+    const margin = frame.w * PORTRAIT.part.reach;
+    const over =
+      x > frame.x - margin &&
+      x < frame.x + frame.w + margin &&
+      y > frame.y - margin &&
+      y < frame.y + frame.h + margin;
+    if (over && speed > 0 && this.formed === 1) {
+      this.stir = Math.max(this.stir, Math.min(1, 0.45 + speed / 1100));
+      this.loose = true;
+    }
+    if (speed > PORTRAIT.sweep) this.push(x, y, vx * 0.45, vy * 0.45, 60);
     this.wake();
   }
 
@@ -344,15 +357,34 @@ export class Portrait {
 
   private settle(dt: number): void {
     const { k, c } = PORTRAIT.heal;
+    const frame = this.pose?.frame;
+    if (!frame) return;
+    this.stir *= Math.exp(-dt * PORTRAIT.part.close);
+    if (this.stir < 0.02) this.stir = 0;
+    const reach = frame.w * PORTRAIT.part.reach;
+    const spread = frame.w * PORTRAIT.part.spread * this.stir;
     let most = 0;
     for (let i = 0; i < this.count; i++) {
-      this.velX[i] += (-this.offX[i] * k - this.velX[i] * c) * dt;
-      this.velY[i] += (-this.offY[i] * k - this.velY[i] * c) * dt;
+      let toX = 0;
+      let toY = 0;
+      if (spread > 0) {
+        const dx = frame.x + this.u[i] * frame.w - this.handX;
+        const dy = frame.y + this.v[i] * frame.h - this.handY;
+        if (Math.abs(dx) < reach && Math.abs(dy) < reach) {
+          const d = Math.sqrt(dx * dx + dy * dy) || 1;
+          const far =
+            (smoothFalloff(d, reach) * spread * (0.7 + 0.6 * this.seed[i])) / d;
+          toX = dx * far;
+          toY = dy * far;
+        }
+      }
+      this.velX[i] += ((toX - this.offX[i]) * k - this.velX[i] * c) * dt;
+      this.velY[i] += ((toY - this.offY[i]) * k - this.velY[i] * c) * dt;
       this.offX[i] += this.velX[i] * dt;
       this.offY[i] += this.velY[i] * dt;
       most = Math.max(most, Math.abs(this.offX[i]) + Math.abs(this.offY[i]));
     }
-    if (most < 0.4) {
+    if (most < 0.4 && this.stir === 0) {
       this.loose = false;
       this.offX.fill(0);
       this.offY.fill(0);
@@ -398,7 +430,7 @@ export class Portrait {
     const busy = moving || this.loose || writing || !lit || drifting;
 
     this.sinceDraw += dt;
-    if (this.dirty || moving || this.loose || this.sinceDraw >= DRAW) {
+    if (this.dirty || moving || this.loose || !busy || this.sinceDraw >= DRAW) {
       this.sinceDraw = 0;
       if (writing) this.inkWidth = 0;
       this.dirty = false;
@@ -417,20 +449,22 @@ export class Portrait {
     ctx.clearRect(0, 0, this.w, this.h);
 
     const { frame, card } = pose;
-    const whole = this.formed === 1 && !this.loose;
+    const flying = this.formed < 1;
+    const placed = flying || this.loose ? this.gather(pose) : 0;
 
     ctx.save();
-    if (card && this.formed === 1) {
+    if (card && !flying) {
       ctx.beginPath();
       ctx.rect(card.x, card.y, card.w, card.h);
       ctx.clip();
     }
     ctx.imageSmoothingQuality = "high";
 
-    if (whole) {
-      this.shine(pose, null);
-      ctx.globalAlpha = this.shown;
-      ctx.drawImage(this.under.canvas, frame.x, frame.y, frame.w, frame.h);
+    this.shine(pose, flying || this.loose ? this.hold : null, !flying);
+    ctx.globalAlpha = this.shown;
+    ctx.drawImage(this.under.canvas, frame.x, frame.y, frame.w, frame.h);
+
+    if (!flying) {
       this.stamp(frame);
       const { ink, lit } = this;
       lit.resize(ink.canvas.width, ink.canvas.height);
@@ -442,22 +476,18 @@ export class Portrait {
         pen.drawImage(this.glow.canvas, 0, 0, lit.canvas.width, lit.canvas.height);
       }
       ctx.drawImage(lit.canvas, frame.x, frame.y, frame.w, frame.h);
-    } else {
-      const placed = this.gather(pose);
-      this.shine(pose, this.hold);
-      ctx.globalAlpha = this.shown;
-      ctx.drawImage(this.under.canvas, frame.x, frame.y, frame.w, frame.h);
-      const size = this.letterSize(frame.w / cols);
-      for (let n = 0; n < placed; n += 4) {
-        const i = this.queue[n];
-        ctx.globalAlpha = onLetter(this.queue[n + 3]) * this.shown;
-        this.letter(ctx, i, this.queue[n + 1], this.queue[n + 2], size);
-      }
+    }
+
+    const size = this.letterSize(frame.w / cols);
+    for (let n = 0; n < placed; n += 4) {
+      const i = this.queue[n];
+      ctx.globalAlpha = onLetter(this.queue[n + 3]) * this.shown;
+      this.letter(ctx, i, this.queue[n + 1], this.queue[n + 2], size);
     }
     ctx.restore();
   }
 
-  /** Where each letter is while they are not all at home. */
+  /** Queues the letters that are away from home. The rest are on the stamped sheet. */
   private gather(pose: Pose): number {
     const { frame, land, melt } = pose;
     const shape = frame.h / frame.w;
@@ -465,6 +495,11 @@ export class Portrait {
     let queued = 0;
 
     for (let i = 0; i < this.count; i++) {
+      const strayed = Math.abs(this.offX[i]) + Math.abs(this.offY[i]);
+      if (!flying && strayed < 0.4) {
+        this.hold[this.index[i]] = 1;
+        continue;
+      }
       this.hold[this.index[i]] = 0;
       const u = this.u[i];
       const v = this.v[i];
@@ -481,10 +516,7 @@ export class Portrait {
         y = this.fromY[i] + land + (y - this.fromY[i] - land) * arrived;
       }
 
-      const still = this.loose
-        ? Math.max(0, 1 - (Math.abs(this.offX[i]) + Math.abs(this.offY[i])) / 14)
-        : 1;
-      this.hold[this.index[i]] = still * arrived ** 6;
+      this.hold[this.index[i]] = Math.max(0, 1 - strayed / 14) * arrived ** 6 * 0.999;
 
       let light = shade(
         this.tone[i],
@@ -496,7 +528,7 @@ export class Portrait {
         this.lampX,
         this.lampY,
         shape,
-        melt,
+        melt
       );
       light = 0.6 + (light - 0.6) * arrived;
       if (light < 0.05) continue;
@@ -508,7 +540,7 @@ export class Portrait {
     return queued;
   }
 
-  private shine(pose: Pose, hold: Float32Array | null): void {
+  private shine(pose: Pose, hold: Float32Array | null, letters: boolean): void {
     const { relief, pixel, above, points } = this;
     const { width, height } = this.under.canvas;
     const under = this.under.alpha;
@@ -527,14 +559,15 @@ export class Portrait {
         this.lampX,
         this.lampY,
         shape,
-        pose.melt,
+        pose.melt
       );
-      under[at * 4 + 3] =
-        light * Math.sqrt(light) * strength * (hold ? hold[above[i]] : 1);
-      if (!hold) glow[at * 4 + 3] = light < 0.05 ? 0 : onLetter(light) * 255;
+      const held = hold ? hold[above[i]] : 1;
+      under[at * 4 + 3] = light * Math.sqrt(light) * strength * held;
+      if (letters)
+        glow[at * 4 + 3] = light < 0.05 || held < 1 ? 0 : onLetter(light) * 255;
     }
     this.under.flush();
-    if (!hold) this.glow.flush();
+    if (letters) this.glow.flush();
   }
 
   private stamp(frame: Box): void {
@@ -563,7 +596,7 @@ export class Portrait {
     i: number,
     x: number,
     y: number,
-    size: number,
+    size: number
   ): void {
     const { atlas } = this;
     if (!atlas) return;
@@ -585,7 +618,7 @@ export class Portrait {
       x - s / 2,
       y - s / 2,
       s,
-      s,
+      s
     );
   }
 }

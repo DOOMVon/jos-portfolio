@@ -26,6 +26,7 @@ interface Props {
 
 const RATIO = 3 / 4;
 /** Shares of the pinned scroll. */
+const RISE = { from: 0.05, to: 0.32 };
 const SHRINK = { from: 0.28, to: 0.7 };
 const PHOTO = 0.76;
 /** Milliseconds a face in the narrow layout waits before it becomes the photo. */
@@ -52,7 +53,7 @@ function cover(card: Box): Box {
 
 export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function PortraitCanvas(
   { section, stage, card, scene, words, onArrive, onSettle },
-  handle,
+  handle
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const api = useRef<PortraitHandle>({ peek: () => {}, settle: () => {} });
@@ -103,6 +104,12 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
         w: box.width,
         h: box.height,
       };
+      const head = pinned.querySelector<HTMLElement>(".malvin__head");
+      if (scene && ready && head) {
+        // Halfway between the header and the lower edge of the window.
+        const drop = (h - head.offsetTop - head.offsetHeight) / 2;
+        pinned.style.setProperty("--drop", `${Math.max(0, Math.round(drop))}px`);
+      }
       last = "";
     };
 
@@ -114,6 +121,8 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
     const update = () => {
       if (!ready) return;
       const y = window.scrollY;
+      // Scrolling can carry a card away without the pointer ever leaving it.
+      if (scene && y < top + travel * PHOTO) peeking = null;
       const key = `${y}|${peeking}|${photo}`;
       if (key === last) return;
       last = key;
@@ -140,6 +149,8 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
       const q = scene ? clamp01(into / travel) : 1;
       const shrink = smooth((q - SHRINK.from) / (SHRINK.to - SHRINK.from));
       if (scene) {
+        const rise = smooth((q - RISE.from) / (RISE.to - RISE.from));
+        pinned.style.setProperty("--rise", rise.toFixed(3));
         pinned.style.setProperty("--form", clamp01((q - 0.3) / 0.4).toFixed(3));
         showPhoto(q >= PHOTO && peeking === null);
       }
@@ -186,9 +197,9 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
 
     api.current = {
       peek: (text) => {
-        if (scene ? (window.scrollY - top) / travel < PHOTO : !photo && text) return;
+        if (!scene && !photo && peeking === null) return;
         peeking = text;
-        showPhoto(text === null);
+        if (!scene) showPhoto(text === null);
         update();
       },
       settle: () => {
@@ -231,7 +242,7 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
         showPhoto(false);
         refresh();
       },
-      () => showPhoto(true),
+      () => showPhoto(true)
     );
 
     const observer = new ResizeObserver(refresh);
@@ -251,8 +262,9 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
       horizon.current?.release(0);
       portrait.destroy();
       api.current = { peek: () => {}, settle: () => {} };
-      pinned.style.removeProperty("--photo");
-      pinned.style.removeProperty("--form");
+      for (const name of ["--photo", "--form", "--rise", "--drop"]) {
+        pinned.style.removeProperty(name);
+      }
       delete pinned.dataset.arrived;
     };
   }, [

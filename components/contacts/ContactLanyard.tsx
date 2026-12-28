@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef } from "react";
 import { createLoop } from "@/lib/glyph/ticker";
 import { ID_CARD } from "@/lib/contacts/content";
+import { inSight } from "@/lib/media";
 import { ink, mono, paper } from "@/lib/theme";
 
 const NODES = 16;
@@ -236,8 +237,8 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
     let inView = false;
     let still = 0;
-    const io = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
+    const io = new IntersectionObserver((entries) => {
+      inView = inSight(entries);
       if (inView) wakeRef.current();
       else loop.sleep();
     });

@@ -2,6 +2,7 @@ import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
 import { HORIZON } from "./config";
 import { BASE_SIZE } from "./renderer";
 import { createLoop } from "./ticker";
+import { inSight } from "../media";
 import { mono, paper } from "../theme";
 
 /** Rows are drawn near to far. `ridge` keeps the highest point per column and hides what is behind it. */
@@ -92,8 +93,8 @@ export class Horizon {
     this.resize.observe(canvas);
     // Merely touching the edge of the window counts as intersecting, so ask for a pixel more.
     this.io = new IntersectionObserver(
-      ([entry]) => {
-        this.visible = entry.isIntersecting;
+      (entries) => {
+        this.visible = inSight(entries);
         this.refresh();
       },
       { rootMargin: "-1px" }

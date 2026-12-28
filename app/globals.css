@@ -476,6 +476,7 @@ body[data-intro="running"] {
 .malvin__stage {
   --photo: 1;
   --form: 1;
+  --rise: 0;
 }
 
 .malvin__face {
@@ -924,6 +925,9 @@ body[data-intro="running"] {
     overflow: hidden;
     padding: calc(var(--nav-top) + var(--title-size) + var(--grid) * 8)
       var(--margin) 0;
+  }
+  .malvin__head {
+    transform: translateY(calc((1 - var(--rise)) * var(--drop, 0px)));
   }
   .block {
     --on: clamp(0, calc((var(--form) - var(--turn)) / 0.6), 1);
