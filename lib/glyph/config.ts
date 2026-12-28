@@ -7,17 +7,16 @@ export type Phase =
   | "idle";
 
 export const PHASES: Record<Exclude<Phase, "idle">, number> = {
-  loading: 1800,
-  field: 900,
+  loading: 5000,
+  field: 2200,
   collapse: 780,
-  wordmark: 1050,
-  reveal: 900,
+  wordmark: 1250,
+  reveal: 1000,
 };
 
 export const LOADING_FORM_RATIO = 0.72;
 
-/** Ignores a stray click carried over from the previous page. */
-export const SKIP_MIN_DWELL = 300;
+export const FIELD_MIN_DWELL = 300;
 
 export const DENSITY = {
   desktop: 2400,

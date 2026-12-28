@@ -130,16 +130,7 @@ export function IntroSequence({
   );
 
   const introRunning = status === "running" || status === "reduced";
-  const canSkip = status === "running" && phase !== "reveal" && phase !== "idle";
-
-  useEffect(() => {
-    if (!canSkip) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") skip();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [canSkip, skip]);
+  const canSkip = status === "running" && phase === "field";
 
   return (
     <GlyphProvider value={api}>

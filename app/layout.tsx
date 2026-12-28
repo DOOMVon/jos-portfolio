@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { fontClassNames } from "@/lib/fonts";
 import "./globals.css";
 
-const title = "Malvin Jonathan | Full-Stack Developer and UI/UX Designer";
+const title = "Jo's Portfolio";
 const description =
   "Malvin Jonathan. Software engineering, interaction design, and things built on purpose.";
 

@@ -12,7 +12,6 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
-- **Skippable intro.** Click anywhere, press Escape or use the button.
 
 ## How the engine works
 
@@ -44,6 +43,8 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 
 ## Decisions and trade-offs
 
+- **One continuous intro.** Loading block, character field, wordmark and hero are the same particles given new targets, not separate animations. The loading block holds for about five seconds on purpose, as an opening image instead of a progress indicator.
+- **Real text underneath.** The hero is a normal `<h1>`. The canvas takes over only on interaction, so the text stays selectable and readable by search engines and screen readers.
 - **Canvas 2D over WebGL.** At a few thousand glyphs, an atlas and `drawImage` are enough, with no shader code or 3D library to ship. Far higher particle counts would need WebGL.
 - **Typed arrays over particle objects.** Reusing the same buffers avoids per-particle allocation and garbage collection during animation. The cost is less readable indexing.
 - **Critically damped springs.** Particles arrive quickly without overshoot, so text settles instead of bouncing.
