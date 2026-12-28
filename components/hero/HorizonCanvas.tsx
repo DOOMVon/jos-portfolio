@@ -29,9 +29,7 @@ export function HorizonCanvas() {
       land = new Horizon(canvas, {
         getQuiet: () =>
           Array.from(
-            document.querySelectorAll<HTMLElement>(
-              "[data-glyph-hero], .hero__hold",
-            ),
+            document.querySelectorAll<HTMLElement>("[data-glyph-hero]"),
           ),
         reducedMotion,
       });

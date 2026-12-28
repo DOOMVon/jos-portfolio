@@ -11,7 +11,7 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
-- **Hold to make it happen.** Press and hold and the quote gathers into a spinning globe. Let go and it bursts, lands on the hills and rebuilds itself. Works with mouse, touch and keyboard.
+- **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.

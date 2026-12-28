@@ -214,38 +214,60 @@ body[data-intro="running"] {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.hero:active {
+  cursor: grabbing;
 }
 
 /*
-  Hangs from the quote without taking part in the layout, so the quote keeps the exact
-  position it had before.
+  The floating instruction. A strip of paper, like the notebook and the ID card, because
+  paper on ink is the loudest thing the palette can say without a new colour.
 */
-.hero__hold {
-  align-self: flex-start;
-  height: 44px;
-  margin: calc(var(--grid) * 2) 0 calc(-44px - var(--grid) * 2) clamp(0px, 7vw, 112px);
+.tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--fg-metadata);
-  font-family: var(--font-utility);
-  font-size: var(--step--1);
-  font-weight: var(--weight-utility);
-  letter-spacing: var(--tracking-utility);
-  white-space: nowrap;
-  cursor: pointer;
+  /* Never in the way: a press on it lands on the quote beneath. */
+  pointer-events: none;
   opacity: 0;
-  transition: opacity var(--dur-base) var(--ease-out), color var(--dur-fast) linear;
+  transition: opacity var(--dur-fast) linear;
 }
 
-.hero__hold[data-state="shown"],
-.hero__hold:focus-visible {
+.tip[data-shown="true"],
+.tip:focus-visible {
   opacity: 1;
 }
 
-.hero__hold:hover,
-.hero__hold:focus-visible {
-  color: var(--fg);
+.tip__body {
+  display: block;
+  padding: calc(var(--grid) * 1.25) calc(var(--grid) * 1.75);
+  background: var(--fg);
+  color: var(--bg);
+  /* An ink edge keeps it apart from the quote, which is the same white. */
+  box-shadow: 0 0 0 5px var(--bg), var(--shadow-card);
+  font-family: var(--font-utility);
+  font-size: var(--step-0);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  animation: tip-float 3.2s var(--ease-inout) infinite alternate;
+}
+
+@keyframes tip-float {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(4px);
+  }
 }
 
 .hero__quote {
@@ -255,7 +277,6 @@ body[data-intro="running"] {
   font-weight: 500;
   line-height: var(--lh-hero);
   letter-spacing: var(--tracking-hero);
-  cursor: default;
 }
 
 .hero__set {
@@ -372,9 +393,6 @@ body[data-intro="running"] {
   .hero__line--3 {
     padding-left: 0;
   }
-  .hero__hold {
-    margin-left: 0;
-  }
 }
 
 .reduced-wordmark {
@@ -392,7 +410,7 @@ body[data-intro="running"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__hold {
+  .tip {
     display: none;
   }
 

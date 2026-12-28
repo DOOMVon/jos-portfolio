@@ -111,3 +111,20 @@ export const HOLD = {
   returnSweep: 0.5,
   returnTime: 1.15,
 } as const;
+
+/** Flick while letting go and the globe flies until it hits an edge of the window. */
+export const THROW = {
+  /** Pointer speed, px/s, that counts as a throw rather than letting go. */
+  minFlick: 420,
+  /** Even a soft throw must reach a wall, and a wild one must stay visible. */
+  minSpeed: 950,
+  maxSpeed: 3400,
+  gravity: 900,
+  /** The globe trails the hand like something with mass. Slightly underdamped. */
+  drag: { k: 210, c: 20 },
+  /** How far speed can stretch it. */
+  stretch: 0.42,
+  /** Share of characters that stick to the glass; the rest spray back. */
+  stick: 0.64,
+  splatTime: 1.7,
+} as const;

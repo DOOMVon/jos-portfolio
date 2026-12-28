@@ -10,6 +10,7 @@ import {
   MAX_DPR,
   PHASES,
   SPRINGS,
+  THROW,
   type Phase,
 } from "./config";
 import { createParticles, resetMotion, type ParticleBuffer } from "./particles";
@@ -29,7 +30,19 @@ export interface EngineOptions {
   floorAt?: (seed: number) => number;
 }
 
-type HoldPhase = "gather" | "fall" | "rebuild";
+type HoldPhase = "gather" | "fall" | "fly" | "splat" | "rebuild";
+
+export interface Release {
+  /** 0 to 1. 0 means it was let go before it had gathered. */
+  charge: number;
+  thrown: boolean;
+}
+
+/** What a character is doing after the globe breaks. Stored in ParticleBuffer.hit. */
+const LEFT = 1;
+const RIGHT = 2;
+const TOP = 3;
+const LOOSE = 9;
 
 export class GlyphEngine {
   private canvas: HTMLCanvasElement;
@@ -66,6 +79,20 @@ export class GlyphEngine {
   private spin = 0;
   private charge = 0;
   private onRebuilt: (() => void) | null = null;
+  private onImpact: ((x: number, y: number, power: number) => void) | null = null;
+  private impactAt = 0;
+
+  private ballX = 0;
+  private ballY = 0;
+  private ballVX = 0;
+  private ballVY = 0;
+  private radius = 0;
+  /** Recent hand positions as t, x, y triples, newest last. */
+  private trail: number[] = [];
+  /** Scratch for globePoint, so the loop allocates nothing. */
+  private ox = 0;
+  private oy = 0;
+  private oz = 0;
 
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
@@ -336,29 +363,76 @@ export class GlyphEngine {
     this.holdAt = performance.now();
     this.holdX = x;
     this.holdY = y;
+    this.ballX = x;
+    this.ballY = y;
+    this.ballVX = 0;
+    this.ballVY = 0;
+    this.trail = [this.holdAt, x, y];
+    this.p.hit.fill(0);
     this.charge = 0;
     this.onRebuilt = null;
     return true;
   }
 
-  moveHold(x: number, y: number): void {
+  /** `at` is when the hand was there, which a busy frame can report late. */
+  moveHold(x: number, y: number, at = performance.now()): void {
     this.holdX = x;
     this.holdY = y;
+    this.trail.push(at, x, y);
+    if (this.trail.length > 90) this.trail.splice(0, 3);
+  }
+
+  /** Hand velocity over the last moments, or nothing if it had already stopped. */
+  private flick(now: number): { x: number; y: number } {
+    const { trail } = this;
+    const last = trail.length - 3;
+    if (last < 3 || now - trail[last] > 70) return { x: 0, y: 0 };
+    let first = last;
+    while (first >= 3 && now - trail[first - 3] < 110) first -= 3;
+    // A single jump after a pause: measure from where the hand had been resting.
+    if (first === last) first -= 3;
+    const dt = Math.min(0.11, Math.max(0.012, (trail[last] - trail[first]) / 1000));
+    return {
+      x: (trail[last + 1] - trail[first + 1]) / dt,
+      y: (trail[last + 2] - trail[first + 2]) / dt,
+    };
   }
 
   holdCharge(): number {
     return this.charge;
   }
 
-  /** Let go. Returns how charged it was, 0 if it was too brief to burst. */
-  endHold(onRebuilt: () => void): number {
-    if (this.hold !== "gather") return 0;
+  /**
+   * Let go. With speed behind it the globe is thrown; without, it bursts in place.
+   * `aim` throws it that way regardless, for keyboards.
+   */
+  endHold(
+    onRebuilt: () => void,
+    onImpact: (x: number, y: number, power: number) => void,
+    aim?: { x: number; y: number },
+    at = performance.now()
+  ): Release {
+    if (this.hold !== "gather") return { charge: 0, thrown: false };
     const { p, charge } = this;
-    const full = charge >= HOLD.minCharge;
     this.onRebuilt = onRebuilt;
-    this.hold = full ? "fall" : "rebuild";
+    this.onImpact = onImpact;
     this.holdAt = performance.now();
-    if (!full) return 0;
+    if (charge < HOLD.minCharge) {
+      this.hold = "rebuild";
+      return { charge: 0, thrown: false };
+    }
+
+    const hand = aim ? { x: aim.x * 1900, y: aim.y * 1900 } : this.flick(at);
+    const speed = Math.hypot(hand.x, hand.y);
+    if (speed > THROW.minFlick) {
+      const v = Math.min(THROW.maxSpeed, Math.max(THROW.minSpeed, speed));
+      this.ballVX = (hand.x / speed) * v;
+      this.ballVY = (hand.y / speed) * v;
+      this.impactAt = 0;
+      this.hold = "fly";
+      return { charge, thrown: true };
+    }
+    this.hold = "fall";
 
     const power = HOLD.burst * (0.45 + charge * 0.55);
     for (let i = 0; i < p.count; i++) {
@@ -370,7 +444,151 @@ export class GlyphEngine {
       p.vy[i] = (dy / d) * v - 260 * charge;
       p.vrot[i] = (p.seed[i] - 0.5) * 16;
     }
-    return charge;
+    return { charge, thrown: false };
+  }
+
+  /**
+   * Offset of one character from the centre of the globe: an even spiral over a sphere,
+   * tipped a little towards the viewer and stretched along its direction of travel.
+   */
+  private globePoint(i: number, stretch: number, ux: number, uy: number): void {
+    const lat = 1 - (2 * (i + 0.5)) / this.p.count;
+    const ring = Math.sqrt(1 - lat * lat);
+    const a = i * 2.39996 + this.spin;
+    const sz = Math.sin(a) * ring;
+    let x = Math.cos(a) * ring * this.radius;
+    let y = (-lat * 0.94 + sz * 0.34) * this.radius;
+    if (stretch > 0.01) {
+      const along = x * ux + y * uy;
+      const thin = stretch * 0.45;
+      x += ux * along * (stretch + thin) - x * thin;
+      y += uy * along * (stretch + thin) - y * thin;
+    }
+    this.ox = x;
+    this.oy = y;
+    this.oz = sz * 0.94 + lat * 0.34;
+  }
+
+  /** The globe in flight, and the moment it stops being one. */
+  private updateThrow(dt: number, t: number): void {
+    const p = this.p;
+    this.ballVY += THROW.gravity * dt;
+    const stepX = this.ballVX * dt;
+    const stepY = this.ballVY * dt;
+    this.ballX += stepX;
+    this.ballY += stepY;
+    this.spin += dt * (2.4 + this.ballVX * 0.004);
+
+    const speed = Math.hypot(this.ballVX, this.ballVY) || 1;
+    const stretch = Math.min(THROW.stretch, speed / 4200);
+    const settle = Math.min(1, dt * 14);
+    let flying = 0;
+
+    for (let i = 0; i < p.count; i++) {
+      if (p.hit[i] !== 0) {
+        this.splatStep(i, dt);
+        continue;
+      }
+      this.globePoint(i, stretch, this.ballVX / speed, this.ballVY / speed);
+      p.x[i] += stepX;
+      p.y[i] += stepY;
+      p.x[i] += (this.ballX + this.ox - p.x[i]) * settle;
+      p.y[i] += (this.ballY + this.oy - p.y[i]) * settle;
+      const front = (this.oz + 1) / 2;
+      p.alpha[i] += (0.14 + 0.86 * front - p.alpha[i]) * Math.min(1, dt * 10);
+
+      // The globe is never told it hit anything. Each character meets the edge at its own
+      // moment while the rest keep coming, which is what flattens it against the glass.
+      const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
+      if (p.x[i] <= 0) this.strike(i, LEFT, speed, floor);
+      else if (p.x[i] >= this.w) this.strike(i, RIGHT, speed, floor);
+      else if (p.y[i] <= 0) this.strike(i, TOP, speed, floor);
+      else if (p.y[i] >= floor && this.ballVY > 0) this.strike(i, LOOSE, speed, floor);
+      else flying++;
+    }
+
+    const sinceImpact = this.impactAt ? (this.clock - this.impactAt) / 1000 : 0;
+    if (flying === 0 || sinceImpact > 0.6 || t > 4) {
+      for (let i = 0; i < p.count; i++) {
+        if (p.hit[i] !== 0) continue;
+        p.hit[i] = LOOSE;
+        p.vx[i] = this.ballVX * 0.3;
+        p.vy[i] = this.ballVY * 0.3;
+      }
+      this.hold = "splat";
+      this.holdAt = this.impactAt || this.clock;
+    }
+  }
+
+  /** One character meets an edge. */
+  private strike(i: number, edge: number, speed: number, floor: number): void {
+    const p = this.p;
+    const power = speed / THROW.maxSpeed;
+    if (!this.impactAt) {
+      this.impactAt = this.clock;
+      this.onImpact?.(p.x[i], p.y[i], power);
+    }
+
+    const side = edge === LEFT || edge === RIGHT;
+    // Distance from the centre of the splat, along the surface.
+    const off = side ? p.y[i] - this.ballY : p.x[i] - this.ballX;
+    const scatter = (Math.random() + Math.random() + Math.random() - 1.5) * speed;
+    // Uneven on purpose. An even spread leaves a splat with straight sides.
+    const run = off * (4 + 7 * power) * (0.25 + Math.random() * 1.5) + scatter * 0.4;
+
+    if (edge !== LOOSE && Math.random() < THROW.stick) {
+      p.hit[i] = edge;
+      p.vx[i] = side ? 0 : run;
+      p.vy[i] = side ? run : 0;
+      // Thick in the middle, thin at the rim, with fingers, like anything wet.
+      const rim = Math.exp(-Math.pow(off / (this.radius * 0.9), 2));
+      const finger = 0.35 + 0.65 * Math.abs(Math.sin(off * 0.045 + this.spin));
+      p.u[i] =
+        4 + Math.pow(Math.random(), 1.7) * (26 + 120 * rim * finger) * (0.55 + power);
+      p.delay[i] = this.clock + 380 + Math.random() * 1250;
+      p.vrot[i] = 0;
+      p.scale[i] = 0.34 + Math.random() * 0.16;
+      return;
+    }
+
+    p.hit[i] = LOOSE;
+    const back = speed * (0.06 + 0.5 * Math.pow(Math.random(), 1.6));
+    p.vx[i] = edge === LEFT ? back : edge === RIGHT ? -back : run;
+    p.vy[i] = side ? run * 0.8 - 120 : edge === TOP ? back : -back * 1.15 - 140;
+    // Clear of the ground, or the fall would treat it as already landed.
+    if (edge === LOOSE) p.y[i] = floor - 2;
+    p.vrot[i] = (Math.random() - 0.5) * 22;
+  }
+
+  /** Stuck characters slide, then let go one by one. Loose ones simply fall. */
+  private splatStep(i: number, dt: number): void {
+    const p = this.p;
+    const edge = p.hit[i];
+    if (edge === LOOSE || edge === 0) {
+      this.fall(i, dt);
+      return;
+    }
+
+    const grip = Math.min(1, dt * 7);
+    const seat = Math.min(1, dt * 20);
+    p.alpha[i] += (1 - p.alpha[i]) * Math.min(1, dt * 14);
+    if (edge === TOP) {
+      p.vx[i] -= p.vx[i] * grip;
+      p.x[i] += p.vx[i] * dt;
+      p.y[i] += (p.u[i] - p.y[i]) * seat;
+    } else {
+      // Heavier drips run faster, so the splat pulls into streaks.
+      const drip = 14 + 240 * p.seed[i] * p.seed[i] * p.seed[i];
+      p.vy[i] += (drip - p.vy[i]) * grip;
+      p.y[i] += p.vy[i] * dt;
+      const wall = edge === LEFT ? p.u[i] : this.w - p.u[i];
+      p.x[i] += (wall - p.x[i]) * seat;
+    }
+    if (this.clock > p.delay[i]) {
+      p.hit[i] = LOOSE;
+      p.vx[i] = edge === LEFT ? 60 * p.seed[i] : edge === RIGHT ? -60 * p.seed[i] : 0;
+      p.vrot[i] = (p.seed[i] - 0.5) * 10;
+    }
   }
 
   private updateHold(dt: number): void {
@@ -382,18 +600,22 @@ export class GlyphEngine {
       this.charge = Math.min(1, Math.max(0, (t * 1000) / HOLD.chargeTime));
       this.spin += dt * (0.7 + this.charge * 2.6);
       const shake = this.charge * this.charge * 3.2;
-      const radius =
-        Math.min(HOLD.radius, this.w * 0.31) * (1.04 - this.charge * 0.2);
+      this.radius = Math.min(HOLD.radius, this.w * 0.31) * (1.04 - this.charge * 0.2);
+
+      // The globe is pulled by the hand, not pinned to it.
+      const { k: pullK, c: pullC } = THROW.drag;
+      this.ballVX += ((this.holdX - this.ballX) * pullK - this.ballVX * pullC) * dt;
+      this.ballVY += ((this.holdY - this.ballY) * pullK - this.ballVY * pullC) * dt;
+      const stepX = this.ballVX * dt;
+      const stepY = this.ballVY * dt;
+      this.ballX += stepX;
+      this.ballY += stepY;
+      this.spin += this.ballVX * dt * 0.003;
+      const speed = Math.hypot(this.ballVX, this.ballVY) || 1;
+      const stretch = Math.min(THROW.stretch, speed / 4200);
 
       for (let i = 0; i < p.count; i++) {
-        // An even spiral over a sphere, tipped a little towards the viewer.
-        const lat = 1 - (2 * (i + 0.5)) / p.count;
-        const ring = Math.sqrt(1 - lat * lat);
-        const a = i * 2.39996 + this.spin;
-        const sx = Math.cos(a) * ring;
-        const sz = Math.sin(a) * ring;
-        const gy = -lat * 0.94 + sz * 0.34;
-        const gz = sz * 0.94 + lat * 0.34;
+        this.globePoint(i, stretch, this.ballVX / speed, this.ballVY / speed);
 
         const dx = p.hx[i] - this.holdX;
         const dy = p.hy[i] - this.holdY;
@@ -401,11 +623,14 @@ export class GlyphEngine {
         let k = Math.min(1, Math.max(0, (t - reach) / HOLD.gatherTime));
         k = k * k * (3 - 2 * k);
 
-        const front = (gz + 1) / 2;
+        const front = (this.oz + 1) / 2;
+        // Carried along with the globe, so it moves as one body instead of smearing.
+        p.x[i] += stepX * k;
+        p.y[i] += stepY * k;
         p.tx[i] =
-          p.hx[i] + (this.holdX + sx * radius - p.hx[i]) * k + (Math.random() - 0.5) * shake;
+          p.hx[i] + (this.ballX + this.ox - p.hx[i]) * k + (Math.random() - 0.5) * shake;
         p.ty[i] =
-          p.hy[i] + (this.holdY + gy * radius - p.hy[i]) * k + (Math.random() - 0.5) * shake;
+          p.hy[i] + (this.ballY + this.oy - p.hy[i]) * k + (Math.random() - 0.5) * shake;
         p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
         p.scale[i] += (0.3 + k * (front - 0.35) * 0.2 - p.scale[i]) * Math.min(1, dt * 8);
         p.rot[i] *= Math.pow(0.02, dt);
@@ -413,6 +638,20 @@ export class GlyphEngine {
       this.integrate(dt, spring.k, spring.c);
       this.easeAlpha(dt, 10);
       this.driftGlyphs(500 - this.charge * 380);
+      return;
+    }
+
+    if (this.hold === "fly") {
+      this.updateThrow(dt, t);
+      return;
+    }
+
+    if (this.hold === "splat") {
+      for (let i = 0; i < p.count; i++) this.splatStep(i, dt);
+      if (t >= THROW.splatTime) {
+        this.hold = "rebuild";
+        this.holdAt = this.clock;
+      }
       return;
     }
 
@@ -429,7 +668,7 @@ export class GlyphEngine {
     for (let i = 0; i < p.count; i++) {
       const wait = (p.hx[i] / this.w) * HOLD.returnSweep + p.seed[i] * 0.14;
       if (t < wait) {
-        this.fall(i, dt);
+        this.splatStep(i, dt);
         continue;
       }
       const ax = (p.hx[i] - p.x[i]) * spring.k - p.vx[i] * spring.c;
@@ -447,6 +686,7 @@ export class GlyphEngine {
       const done = this.onRebuilt;
       this.hold = null;
       this.onRebuilt = null;
+      this.onImpact = null;
       resetMotion(p);
       p.targetAlpha.fill(1, 0, p.count);
       done?.();

@@ -3,13 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 import { HOLD } from "@/lib/glyph/config";
-import { useScramble } from "@/lib/scramble";
+import { HoldTip, type HoldTipHandle } from "./HoldTip";
 import { HorizonCanvas } from "./HorizonCanvas";
 
 const TOUCH_HOLD = 2400;
 /** Finger travel, in px, that turns a press into a swipe. */
 const SLOP = 9;
-const HINT = "HOLD TO MAKE IT HAPPEN";
+const TIP = {
+  first: "HOLD THE QUOTE, THEN THROW IT",
+  /** They have held it but only let go. One more thing to find. */
+  next: "HOLD AGAIN, AND THROW IT",
+} as const;
+const ARROWS: Record<string, { x: number; y: number }> = {
+  ArrowLeft: { x: -1, y: -0.12 },
+  ArrowRight: { x: 1, y: -0.12 },
+  ArrowUp: { x: 0.12, y: -1 },
+  ArrowDown: { x: 0.12, y: 1 },
+};
 
 export function Hero() {
   const { engine, introDone, horizon } = useGlyph();
@@ -27,21 +37,23 @@ export function Hero() {
 
   const [decomposed, setDecomposed] = useState(false);
   const [holding, setHolding] = useState(false);
-  const [hint, setHint] = useState<"waiting" | "shown" | "done">("waiting");
-  const { ref: hintRef, start: decodeHint } = useScramble(HINT);
+  const [tip, setTip] = useState<"waiting" | "first" | "next" | "done">(
+    "waiting",
+  );
+  const tipRef = useRef<HoldTipHandle>(null);
 
   useEffect(() => {
     calmRef.current = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     if (!introDone || calmRef.current) return;
-    // After the land has risen, so the eye gets one thing at a time.
-    const id = window.setTimeout(() => {
-      setHint((now) => (now === "waiting" ? "shown" : now));
-      decodeHint();
-    }, 1600);
+    // Straight away. It is the first thing on the page worth knowing.
+    const id = window.setTimeout(
+      () => setTip((now) => (now === "waiting" ? "first" : now)),
+      250,
+    );
     return () => window.clearTimeout(id);
-  }, [introDone, decodeHint]);
+  }, [introDone]);
 
   const open = useCallback(() => {
     const e = engine();
@@ -108,30 +120,38 @@ export function Hero() {
   );
 
   const letGo = useCallback(
-    (x?: number, y?: number) => {
+    (x?: number, y?: number, aim?: { x: number; y: number }, when?: number) => {
       if (pressRef.current) window.clearTimeout(pressRef.current);
       pressRef.current = null;
       if (!holdingRef.current) return;
       holdingRef.current = false;
       cancelAnimationFrame(chargeRef.current);
 
-      const e = engine();
-      const charge =
-        e?.endHold(() => {
+      const released = engine()?.endHold(
+        () => {
           busyRef.current = false;
           setHolding(false);
           if (!overRef.current) close();
-        }) ?? 0;
+        },
+        // The land feels the hit, not the throw.
+        (hitX, hitY, power) =>
+          horizon.current?.shock(hitX, hitY, 0.5 + power * 0.8),
+        aim,
+        when,
+      );
 
       horizon.current?.gather(0);
-      if (charge > 0) {
-        horizon.current?.shock(
-          x ?? window.innerWidth / 2,
-          y ?? window.innerHeight / 2,
-          0.45 + charge * 0.75,
-        );
-        setHint("done");
+      if (!released?.charge) return;
+      if (released.thrown) {
+        setTip("done");
+        return;
       }
+      setTip((now) => (now === "done" ? now : "next"));
+      horizon.current?.shock(
+        x ?? window.innerWidth / 2,
+        y ?? window.innerHeight / 2,
+        0.45 + released.charge * 0.75,
+      );
     },
     [close, engine, horizon],
   );
@@ -186,8 +206,13 @@ export function Hero() {
         pressRef.current = null;
       }
       at.current = { x: event.clientX, y: event.clientY };
+      if (event.pointerType !== "touch" && !busyRef.current)
+        tipRef.current?.follow(event.clientX, event.clientY);
       if (!holdingRef.current) return;
-      engine()?.moveHold(event.clientX, event.clientY);
+      // Fast moves arrive bundled. The samples inside are what a flick is made of.
+      const bundled = event.nativeEvent.getCoalescedEvents?.() ?? [];
+      for (const e of bundled.length ? bundled : [event.nativeEvent])
+        engine()?.moveHold(e.clientX, e.clientY, e.timeStamp);
       horizon.current?.pointer(event.clientX, event.clientY);
     },
     [engine, horizon],
@@ -198,7 +223,7 @@ export function Hero() {
       // Let go before it caught: a click. The land still answers.
       if (pressRef.current)
         horizon.current?.shock(event.clientX, event.clientY, 0.38);
-      letGo(event.clientX, event.clientY);
+      letGo(event.clientX, event.clientY, undefined, event.timeStamp);
     },
     [horizon, letGo],
   );
@@ -245,6 +270,7 @@ export function Hero() {
         onPointerMove={drag}
         onPointerUp={lift}
         onPointerCancel={() => letGo()}
+        onPointerLeave={() => tipRef.current?.home()}
         onContextMenu={(e) => {
           if (busyRef.current || pressRef.current) e.preventDefault();
         }}
@@ -333,16 +359,20 @@ export function Hero() {
           </span>
         </h1>
 
-        {/*
-        A real control, not a caption: it takes keyboard focus and works with Space or
-        Enter. It leaves once the visitor has done it.
-      */}
-        <button
-          type="button"
-          className="hero__hold"
-          data-state={holding ? "waiting" : hint}
-          aria-label={HINT}
+        <HoldTip
+          ref={tipRef}
+          anchor={quoteRef}
+          text={tip === "next" ? TIP.next : TIP.first}
+          shown={!holding && (tip === "first" || tip === "next")}
+          aria-label="Hold the quote, then throw it. Hold Space and press an arrow key."
+          onFocus={() => tipRef.current?.home()}
           onKeyDown={(e) => {
+            const aim = ARROWS[e.key];
+            if (aim && holdingRef.current) {
+              e.preventDefault();
+              letGo(undefined, undefined, aim);
+              return;
+            }
             if (e.key !== " " && e.key !== "Enter") return;
             e.preventDefault();
             if (e.repeat || busyRef.current || calmRef.current || !introDone)
@@ -357,10 +387,11 @@ export function Hero() {
             const c = centre();
             letGo(c.x, c.y);
           }}
-          onBlur={() => letGo()}
-        >
-          <span ref={hintRef as React.RefObject<HTMLSpanElement>}>{HINT}</span>
-        </button>
+          onBlur={() => {
+            // Only a hold in progress. A mouse press also blurs this, and must survive it.
+            if (holdingRef.current) letGo();
+          }}
+        />
       </section>
     </>
   );
