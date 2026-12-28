@@ -10,8 +10,10 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
+- **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
+- **Hold to make it happen.** Press and hold and the quote gathers into a spinning globe. Let go and it bursts, lands on the hills and rebuilds itself. Works with mouse, touch and keyboard.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
-- **Sleeps at rest.** When nothing is moving the site requests no animation frames and hides its empty canvases.
+- **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
 
@@ -30,6 +32,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Atlas | `lib/glyph/atlas.ts` | Pre-renders every character into one bitmap, cached by font, colour and DPR |
 | Renderer | `lib/glyph/renderer.ts` | Draws each particle with `drawImage` from the atlas |
 | Text mask | `lib/glyph/targets/textMask.ts` | Samples text into points, so particles can land on real headings |
+| Horizon | `lib/glyph/horizon.ts` | Heightfield landscape with hidden-surface removal, no WebGL |
 | Surface | `lib/glyph/surface.ts` | Runs a behaviour on any canvas |
 
 ### Behaviours
@@ -53,6 +56,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **DPR capped at 2.** Higher densities cost fill rate for little visible gain.
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
 - **Depth by brightness, not transparency.** Overlapping tiles in Works stay opaque and darken, so none shows through another.
+- **Frame rate before detail.** The landscape draws at about 30 fps and widens its columns on slower devices instead of dropping frames.
 - **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes.
 
 ## Run locally

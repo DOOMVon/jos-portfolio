@@ -41,6 +41,8 @@ export const SPRINGS = {
   wordmark: { k: 55, c: 14.9 },
   reveal: { k: 140, c: 23.7 },
   hero: { k: 150, c: 24.5 },
+  hold: { k: 95, c: 19.5 },
+  rebuild: { k: 62, c: 15.7 },
 } as const;
 
 export const PHYSICS = {
@@ -62,3 +64,50 @@ export const HERO = {
 } as const;
 
 export const SESSION_KEY = "jo:intro:v1";
+
+/** The landscape under the quote. Distances are fractions of the viewport height. */
+export const HORIZON = {
+  /** Picks the hills. Fixed, so every visitor opens on the same composed view. */
+  seed: 10,
+  rows: { desktop: 66, mobile: 56 },
+  /** Each row is this much further away than the last, so near ground stays dense. */
+  rowRatio: { desktop: 1.035, mobile: 1.041 },
+  farZ: 9.2,
+  gap: { near: 15, far: 7.5 },
+  relief: 0.34,
+  /** World width across the screen. Narrower on phones, or hills shrink to stripes. */
+  span: { desktop: 3.4, mobile: 1.5 },
+  /** Rows per second. Slow enough to notice only after a moment. */
+  drift: 0.85,
+  strength: 1,
+  /** How much of the land survives behind the quote. */
+  behindText: 0.16,
+  riseTime: 2.4,
+  idleAfter: 3,
+  /** The land moves slowly enough that half the frames look the same as all of them. */
+  frame: 1 / 31,
+  /** It is soft texture, not type to read, so it does not need full retina density. */
+  maxDpr: 1.5,
+  /** Slower devices get wider columns, up to this factor, rather than a lower frame rate. */
+  maxCoarse: 2.2,
+  reach: 170,
+  touchLift: 0.1,
+  shockSpeed: 760,
+  shockLift: 0.13,
+} as const;
+
+/** Press and hold: the quote gathers into a globe, bursts, lands, and rebuilds. */
+export const HOLD = {
+  /** A press shorter than this is still a click, and still only ripples. */
+  delay: 170,
+  chargeTime: 1500,
+  minCharge: 0.14,
+  gatherSpeed: 1500,
+  gatherTime: 0.5,
+  radius: 200,
+  burst: 1150,
+  gravity: 1700,
+  fallTime: 1.05,
+  returnSweep: 0.5,
+  returnTime: 1.15,
+} as const;

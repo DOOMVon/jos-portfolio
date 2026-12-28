@@ -13,6 +13,8 @@ export function drawParticles(
 ): void {
   const cell = atlas.cell;
   const cols = atlas.cols;
+  const base = ctx.getTransform();
+  let turned = false;
 
   for (let i = 0; i < p.count; i++) {
     const a = p.alpha[i];
@@ -28,12 +30,17 @@ export function drawParticles(
 
     const rot = p.rot[i];
     if (rot > 0.002 || rot < -0.002) {
-      ctx.save();
-      ctx.translate(p.x[i], p.y[i]);
-      ctx.rotate(rot);
+      // Set outright. save, translate, rotate and restore cost several times as much.
+      const cos = Math.cos(rot) * base.a;
+      const sin = Math.sin(rot) * base.a;
+      ctx.setTransform(cos, sin, -sin, cos, p.x[i] * base.a + base.e, p.y[i] * base.a + base.f);
       ctx.drawImage(atlas.canvas, sx, sy, cell, cell, -half, -half, size, size);
-      ctx.restore();
+      turned = true;
     } else {
+      if (turned) {
+        ctx.setTransform(base);
+        turned = false;
+      }
       ctx.drawImage(
         atlas.canvas,
         sx,
@@ -48,5 +55,6 @@ export function drawParticles(
     }
   }
 
+  if (turned) ctx.setTransform(base);
   ctx.globalAlpha = 1;
 }

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { GlyphProvider } from "@/components/glyph/GlyphContext";
 import { GlyphEngine } from "@/lib/glyph/engine";
+import type { Horizon } from "@/lib/glyph/horizon";
 import { SESSION_KEY, type Phase } from "@/lib/glyph/config";
 
 const useIsomorphicLayoutEffect =
@@ -35,6 +36,7 @@ export function IntroSequence({
   const pageRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlyphEngine | null>(null);
+  const horizonRef = useRef<Horizon | null>(null);
 
   const [status, setStatus] = useState<Status>("pending");
   const [mount, setMount] = useState<Mount>("none");
@@ -84,6 +86,7 @@ export function IntroSequence({
       getHeroElements: () =>
         Array.from(page.querySelectorAll<HTMLElement>("[data-glyph-hero]")),
       skipIntro: mount === "idle",
+      floorAt: (seed) => horizonRef.current?.floor(seed) ?? window.innerHeight * 0.9,
       onPhase: (next) => {
         setPhase(next);
         // landing on it, so the handoff has no seam.
@@ -125,8 +128,13 @@ export function IntroSequence({
   }, []);
 
   const api = useMemo(
-    () => ({ engine: () => engineRef.current, introDone: status === "done" }),
-    [status]
+    () => ({
+      engine: () => engineRef.current,
+      introDone: status === "done",
+      revealed,
+      horizon: horizonRef,
+    }),
+    [status, revealed]
   );
 
   const introRunning = status === "running" || status === "reduced";

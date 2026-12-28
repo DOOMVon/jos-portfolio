@@ -5,6 +5,7 @@ import {
   DENSITY,
   FIELD_MIN_DWELL,
   HERO,
+  HOLD,
   LOADING_FORM_RATIO,
   MAX_DPR,
   PHASES,
@@ -24,7 +25,11 @@ export interface EngineOptions {
   onPhase?: (phase: Phase) => void;
   reducedMotion?: boolean;
   skipIntro?: boolean;
+  /** Where characters land after a burst, in viewport coordinates. */
+  floorAt?: (seed: number) => number;
 }
+
+type HoldPhase = "gather" | "fall" | "rebuild";
 
 export class GlyphEngine {
   private canvas: HTMLCanvasElement;
@@ -53,6 +58,14 @@ export class GlyphEngine {
   private rippleX = 0;
   private rippleY = 0;
   private rippleAt = -1;
+
+  private hold: HoldPhase | null = null;
+  private holdAt = 0;
+  private holdX = 0;
+  private holdY = 0;
+  private spin = 0;
+  private charge = 0;
+  private onRebuilt: (() => void) | null = null;
 
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
@@ -288,6 +301,8 @@ export class GlyphEngine {
 
   exitHero(): void {
     if (!this.heroActive) return;
+    this.hold = null;
+    this.onRebuilt = null;
     this.heroActive = false;
     this.pointerLive = false;
     this.rippleAt = -1;
@@ -311,6 +326,153 @@ export class GlyphEngine {
 
   isHeroActive(): boolean {
     return this.heroActive;
+  }
+
+  /** Gather the quote into a globe around this point. */
+  startHold(x: number, y: number): boolean {
+    if (this.mode === "intro" || this.destroyed) return false;
+    if (!this.heroActive) this.enterHero();
+    this.hold = "gather";
+    this.holdAt = performance.now();
+    this.holdX = x;
+    this.holdY = y;
+    this.charge = 0;
+    this.onRebuilt = null;
+    return true;
+  }
+
+  moveHold(x: number, y: number): void {
+    this.holdX = x;
+    this.holdY = y;
+  }
+
+  holdCharge(): number {
+    return this.charge;
+  }
+
+  /** Let go. Returns how charged it was, 0 if it was too brief to burst. */
+  endHold(onRebuilt: () => void): number {
+    if (this.hold !== "gather") return 0;
+    const { p, charge } = this;
+    const full = charge >= HOLD.minCharge;
+    this.onRebuilt = onRebuilt;
+    this.hold = full ? "fall" : "rebuild";
+    this.holdAt = performance.now();
+    if (!full) return 0;
+
+    const power = HOLD.burst * (0.45 + charge * 0.55);
+    for (let i = 0; i < p.count; i++) {
+      const dx = p.x[i] - this.holdX;
+      const dy = p.y[i] - this.holdY;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const v = power * (0.35 + p.seed[i] * 0.9);
+      p.vx[i] = (dx / d) * v * 1.25;
+      p.vy[i] = (dy / d) * v - 260 * charge;
+      p.vrot[i] = (p.seed[i] - 0.5) * 16;
+    }
+    return charge;
+  }
+
+  private updateHold(dt: number): void {
+    const p = this.p;
+    const t = (this.clock - this.holdAt) / 1000;
+    const spring = SPRINGS[this.hold === "gather" ? "hold" : "rebuild"];
+
+    if (this.hold === "gather") {
+      this.charge = Math.min(1, Math.max(0, (t * 1000) / HOLD.chargeTime));
+      this.spin += dt * (0.7 + this.charge * 2.6);
+      const shake = this.charge * this.charge * 3.2;
+      const radius =
+        Math.min(HOLD.radius, this.w * 0.31) * (1.04 - this.charge * 0.2);
+
+      for (let i = 0; i < p.count; i++) {
+        // An even spiral over a sphere, tipped a little towards the viewer.
+        const lat = 1 - (2 * (i + 0.5)) / p.count;
+        const ring = Math.sqrt(1 - lat * lat);
+        const a = i * 2.39996 + this.spin;
+        const sx = Math.cos(a) * ring;
+        const sz = Math.sin(a) * ring;
+        const gy = -lat * 0.94 + sz * 0.34;
+        const gz = sz * 0.94 + lat * 0.34;
+
+        const dx = p.hx[i] - this.holdX;
+        const dy = p.hy[i] - this.holdY;
+        const reach = Math.sqrt(dx * dx + dy * dy) / HOLD.gatherSpeed;
+        let k = Math.min(1, Math.max(0, (t - reach) / HOLD.gatherTime));
+        k = k * k * (3 - 2 * k);
+
+        const front = (gz + 1) / 2;
+        p.tx[i] =
+          p.hx[i] + (this.holdX + sx * radius - p.hx[i]) * k + (Math.random() - 0.5) * shake;
+        p.ty[i] =
+          p.hy[i] + (this.holdY + gy * radius - p.hy[i]) * k + (Math.random() - 0.5) * shake;
+        p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
+        p.scale[i] += (0.3 + k * (front - 0.35) * 0.2 - p.scale[i]) * Math.min(1, dt * 8);
+        p.rot[i] *= Math.pow(0.02, dt);
+      }
+      this.integrate(dt, spring.k, spring.c);
+      this.easeAlpha(dt, 10);
+      this.driftGlyphs(500 - this.charge * 380);
+      return;
+    }
+
+    if (this.hold === "fall") {
+      for (let i = 0; i < p.count; i++) this.fall(i, dt);
+      if (t >= HOLD.fallTime) {
+        this.hold = "rebuild";
+        this.holdAt = this.clock;
+      }
+      return;
+    }
+
+    // Rebuild from left to right, each character leaving the ground in its turn.
+    for (let i = 0; i < p.count; i++) {
+      const wait = (p.hx[i] / this.w) * HOLD.returnSweep + p.seed[i] * 0.14;
+      if (t < wait) {
+        this.fall(i, dt);
+        continue;
+      }
+      const ax = (p.hx[i] - p.x[i]) * spring.k - p.vx[i] * spring.c;
+      const ay = (p.hy[i] - p.y[i]) * spring.k - p.vy[i] * spring.c;
+      p.vx[i] += ax * dt;
+      p.vy[i] += ay * dt;
+      p.x[i] += p.vx[i] * dt;
+      p.y[i] += p.vy[i] * dt;
+      p.rot[i] *= Math.pow(0.004, dt);
+      p.alpha[i] += (1 - p.alpha[i]) * Math.min(1, dt * 8);
+      p.scale[i] += (0.33 - p.scale[i]) * Math.min(1, dt * 6);
+    }
+
+    if (t >= HOLD.returnSweep + HOLD.returnTime) {
+      const done = this.onRebuilt;
+      this.hold = null;
+      this.onRebuilt = null;
+      resetMotion(p);
+      p.targetAlpha.fill(1, 0, p.count);
+      done?.();
+    }
+  }
+
+  private fall(i: number, dt: number): void {
+    const p = this.p;
+    const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
+
+    // The far side of the globe was dim. Loose, every character counts.
+    p.alpha[i] += (0.5 + p.seed[i] * 0.5 - p.alpha[i]) * Math.min(1, dt * 9);
+    p.vy[i] += HOLD.gravity * dt;
+    p.x[i] += p.vx[i] * dt;
+    p.y[i] += p.vy[i] * dt;
+    p.rot[i] += p.vrot[i] * dt;
+
+    if ((p.x[i] < 8 && p.vx[i] < 0) || (p.x[i] > this.w - 8 && p.vx[i] > 0)) {
+      p.vx[i] *= -0.4;
+    }
+    if (p.y[i] > floor) {
+      p.y[i] = floor;
+      p.vy[i] = Math.abs(p.vy[i]) < 60 ? 0 : -p.vy[i] * 0.26;
+      p.vx[i] *= 0.7;
+      p.vrot[i] *= 0.4;
+    }
   }
 
   private tick = (now: number, dt: number): void => {
@@ -391,6 +553,10 @@ export class GlyphEngine {
   }
 
   private updateHero(dt: number): void {
+    if (this.hold) {
+      this.updateHold(dt);
+      return;
+    }
     const p = this.p;
     const r = HERO.radius;
     const r2 = r * r;
