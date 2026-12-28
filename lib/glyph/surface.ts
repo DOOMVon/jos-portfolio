@@ -87,12 +87,15 @@ export class GlyphSurface {
 
   run(): void {
     if (this.destroyed || this.unsubscribe || !this.behaviour) return;
+    this.canvas.style.visibility = "visible";
     this.unsubscribe = subscribe(this.tick);
   }
 
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    // An empty canvas is still a layer the compositor carries every frame.
+    this.canvas.style.visibility = "hidden";
   }
 
   pointer(x: number, y: number, inside: boolean): void {

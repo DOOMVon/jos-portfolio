@@ -176,7 +176,7 @@ export class WaveBehaviour implements GlyphBehaviour {
     ctx.globalAlpha = 1;
   }
 
-  bodyColor = "#181818";
+  bodyColor = "#181816";
 
   paint(s: GlyphSurface): void {
     if (this.gain < 0.01) return;

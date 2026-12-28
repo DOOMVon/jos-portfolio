@@ -4,27 +4,45 @@
 */
 
 :root {
-  --bg: #181818;
+  /*
+    Two primitives, one hue (60deg). Every other shade on the site is one of these
+    at some strength, so nothing can drift to a cooler or warmer grey.
+  */
+  --bg: #181816;
   --fg: #f5f5f0;
 
-  --fg-metadata: rgba(245, 245, 240, 0.42);
-  --fg-muted: rgba(245, 245, 240, 0.24);
-  --hairline: rgba(245, 245, 240, 0.14);
+  /* Paper on ink */
+  --fg-metadata: color-mix(in srgb, var(--fg) 62%, transparent);
+  --fg-muted: color-mix(in srgb, var(--fg) 42%, transparent);
+  --hairline: color-mix(in srgb, var(--fg) 14%, transparent);
+  --highlight: color-mix(in srgb, var(--fg) 8%, transparent);
+
+  /* Ink on paper */
+  --ink-metadata: color-mix(in srgb, var(--bg) 72%, transparent);
+  --ink-rule: color-mix(in srgb, var(--bg) 34%, transparent);
+  --ink-ruling: color-mix(in srgb, var(--bg) 14%, transparent);
+
+  /* Shadows are the background darkened, never neutral black. */
+  --shadow-tint: 8 8 6;
+  --shadow-tile: 0 18px 40px -14px rgb(var(--shadow-tint) / 0.72);
+  --shadow-card: 0 28px 56px -18px rgb(var(--shadow-tint) / 0.85);
 
   --font-display: var(--font-geist-sans), "Neue Haas Grotesk Display",
     "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-utility: var(--font-geist-mono), "Helvetica Textbook", ui-monospace,
     "SF Mono", Menlo, monospace;
 
-  --step--1: clamp(0.6875rem, 0.66rem + 0.14vw, 0.75rem);
-  --step-0: clamp(0.8125rem, 0.78rem + 0.17vw, 0.875rem);
+  --step--1: clamp(0.75rem, 0.73rem + 0.08vw, 0.8125rem);
+  --step-0: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
   --step-1: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
   --hero-size: clamp(1.6rem, 8.5vw, 9rem);
 
   --lh-hero: 0.92;
   --lh-body: 1.45;
   --tracking-hero: -0.03em;
-  --tracking-utility: 0.08em;
+  --tracking-utility: 0.06em;
+  /* Small monospace needs weight as well as size to stay readable on dark. */
+  --weight-utility: 500;
 
   --grid: 8px;
   --margin: clamp(20px, 4vw, 56px);
@@ -45,19 +63,20 @@
   --block-gap: clamp(16px, 2vw, 30px);
   --card-ratio: 3 / 4;
   --frame-gap: clamp(5px, 0.5vw, 9px);
-  --frame: rgba(245, 245, 240, 0.34);
+  --frame: color-mix(in srgb, var(--fg) 38%, transparent);
+  --ring: 2px solid var(--fg);
   --block-pad: clamp(16px, 1.6vw, 26px);
   --block-radius: 0px;
   --hairline-w: 1px;
-  --section-gap: clamp(72px, 10vh, 140px);
+  --section-gap: clamp(72px, 10svh, 140px);
   --tile-w: clamp(200px, 24vw, 380px);
   --tile-ratio: 4 / 3;
-  --works-step: 78vh;
+  --works-step: 78svh;
 
-  --book-w: min(88vw, 1020px, calc((100vh - 210px) * 1.5));
+  --book-w: min(88vw, 1040px, calc((100svh - 220px) * 1.5));
   --book-ratio: 3 / 2;
   --page-pad: clamp(18px, 2vw, 40px);
-  --blogs-step: 85vh;
+  --blogs-step: 85svh;
 
   --overlay-pad: clamp(24px, 3.2vw, 56px);
   --overlay-max: 820px;
@@ -65,5 +84,5 @@
   --z-page: 1;
   --z-canvas: 2;
   --z-hero-hit: 3;
-  --z-overlay: 40;
+  --z-overlay: 80;
 }

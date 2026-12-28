@@ -83,6 +83,9 @@ export function Hero() {
           type is not, and the breaks are authored instead.
         */}
         <span className="hero__set hero__set--wide">
+          <span className="hero__mark" aria-hidden="true" data-glyph-target data-glyph-hero>
+            &ldquo;
+          </span>
           <span className="hero__line hero__line--1" data-glyph-target data-glyph-hero>
             Everything will happen
           </span>
@@ -90,11 +93,14 @@ export function Hero() {
             because I&rsquo;m going to
           </span>
           <span className="hero__line hero__line--3" data-glyph-target data-glyph-hero>
-            make it happen.
+            make it happen.<span aria-hidden="true">&rdquo;</span>
           </span>
         </span>
 
         <span className="hero__set hero__set--narrow">
+          <span className="hero__mark" aria-hidden="true" data-glyph-target data-glyph-hero>
+            &ldquo;
+          </span>
           <span className="hero__line" data-glyph-target data-glyph-hero>
             Everything
           </span>
@@ -111,7 +117,7 @@ export function Hero() {
             make it
           </span>
           <span className="hero__line" data-glyph-target data-glyph-hero>
-            happen.
+            happen.<span aria-hidden="true">&rdquo;</span>
           </span>
         </span>
       </h1>

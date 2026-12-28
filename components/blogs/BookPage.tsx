@@ -77,7 +77,7 @@ export function BookPage({
 
     const ink =
       getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
-      "#181818";
+      "#181816";
 
     for (const stroke of strokes.get(page.id) ?? []) {
       ctx.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";

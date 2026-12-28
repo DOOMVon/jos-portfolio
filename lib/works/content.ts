@@ -15,6 +15,8 @@ export type LinkKind = "PROTOTYPE" | "DOCUMENTATION" | "DOCUMENT";
 
 export interface WorkLink {
   kind: LinkKind;
+  /** Shown instead of `kind` when one item has two links of the same kind. */
+  label?: string;
   href: string;
 }
 
@@ -103,9 +105,14 @@ export const WORKS: WorkItem[] = [
     links: [
       {
         kind: "DOCUMENTATION",
+        label: "APP CODE",
         href: "https://github.com/farrasnazhif/tetun-learning-app",
       },
-      { kind: "DOCUMENTATION", href: "https://github.com/DOOMVon/Tetun-Backend" },
+      {
+        kind: "DOCUMENTATION",
+        label: "API CODE",
+        href: "https://github.com/DOOMVon/Tetun-Backend",
+      },
     ],
     image: "/works/TetunGo.png",
     imageAlt: "TetunGo app screens showing interactive Tetun language lessons",

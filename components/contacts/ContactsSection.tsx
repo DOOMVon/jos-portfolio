@@ -5,6 +5,7 @@ import { UpdraftBehaviour } from "@/lib/glyph/behaviours/updraft";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { ContactLanyard } from "./ContactLanyard";
 import { SocialLinks } from "./SocialLinks";
+import { AVAILABILITY } from "@/lib/contacts/content";
 
 export function ContactsSection() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -139,6 +140,7 @@ export function ContactsSection() {
           <p className="contacts__lede">
             Still curious about me? Get to know me beyond the work.
           </p>
+          {AVAILABILITY ? <p className="contacts__now">{AVAILABILITY}</p> : null}
 
           <SocialLinks />
         </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TrailBehaviour, type TrailSource } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
-import { subscribe } from "@/lib/glyph/ticker";
+import { createLoop } from "@/lib/glyph/ticker";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { WORKS } from "@/lib/works/content";
 import { WorkDetail } from "./WorkDetail";
@@ -14,6 +14,8 @@ const MOVE_EPS = 6;
 
 const VISIBLE_DEPTH = 3.2;
 const DETAIL_DEPTH = 2.1;
+/** Outermost tiles dissolve over this much depth instead of switching off. */
+const EDGE_FADE = 0.7;
 /*
   How hard the stack counterweights itself. The diagonal is anchored on the selected tile,
   so at the first item every other tile trails one way and the composition is badly lopsided.
@@ -45,6 +47,8 @@ export function WorksSection() {
   const raw = useRef(0);
   const render = useRef(0);
   const velocity = useRef(0);
+  const depth = useRef(VISIBLE_DEPTH);
+  const painted = useRef("");
   const lastMove = useRef(0);
   const lastScrollY = useRef(0);
   const detailRef = useRef(false);
@@ -64,7 +68,7 @@ export function WorksSection() {
     const wrap = wrapRef.current;
     if (!wrap) return 0;
     const rect = wrap.getBoundingClientRect();
-    const travel = rect.height - window.innerHeight;
+    const travel = rect.height - (stageRef.current?.clientHeight ?? window.innerHeight);
     if (travel <= 0) return 0;
     return clamp(-rect.top / travel, 0, 1) * last;
   }, [last]);
@@ -141,14 +145,13 @@ export function WorksSection() {
       ([entry]) => {
         if (entry.isIntersecting && !inView) lastMove.current = performance.now();
         inView = entry.isIntersecting;
+        if (inView) loop.wake();
+        else loop.sleep();
       },
       { rootMargin: "20% 0px" }
     );
-    io.observe(wrap);
 
     const step = (now: number, dt: number) => {
-      if (!inView) return;
-
       raw.current = readScroll();
 
       const idle = now - lastMove.current > IDLE_MS;
@@ -185,7 +188,18 @@ export function WorksSection() {
       // Horizontal counterweight only. The tiers are symmetric, so there is
       const mid = last / 2 || 1;
       const originX = ((index - mid) / mid) * BALANCE * stepX;
-      const maxDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
+      const wantDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
+      depth.current += (wantDepth - depth.current) * k;
+      const maxDepth = depth.current + EDGE_FADE;
+
+      // At rest nothing changes, so nothing is written.
+      const frame = `${index.toFixed(4)}|${maxDepth.toFixed(3)}|${w}|${h}`;
+      if (frame === painted.current) {
+        // Waiting for the detail timer still needs the clock; after that, nothing does.
+        if (detailRef.current) loop.sleep();
+        return;
+      }
+      painted.current = frame;
 
       for (let i = 0; i < WORKS.length; i++) {
         const node = tileRefs.current[i];
@@ -207,17 +221,30 @@ export function WorksSection() {
 
         node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
         node.style.zIndex = String(200 - Math.round(ad * 20));
-        node.style.opacity = String(1 - Math.min(0.62, ad * 0.24));
-        node.style.filter = `grayscale(${clamp(ad * 1.4, 0, 1)}) contrast(${
-          1 - clamp(ad * 0.1, 0, 0.28)
-        })`;
+        /*
+          Depth is brightness, not transparency. Overlapping tiles used to fade one by
+          one, so each showed the tile behind through itself. Now the stack darkens as a
+          group, and only its outer edge is ever see-through.
+        */
+        node.style.opacity = clamp((maxDepth - ad) / EDGE_FADE, 0, 1).toFixed(3);
+        node.style.filter = `grayscale(${clamp(ad * 1.4, 0, 1).toFixed(3)}) brightness(${(
+          1 - Math.min(0.62, ad * 0.24)
+        ).toFixed(3)})`;
         node.dataset.selected = String(ad < 0.5);
       }
     };
 
-    const unsubscribe = subscribe(step);
+    const loop = createLoop(step);
+    const wake = () => {
+      if (inView) loop.wake();
+    };
+    io.observe(wrap);
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", wake);
     return () => {
-      unsubscribe();
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", wake);
+      loop.sleep();
       io.disconnect();
     };
   }, [last, readScroll, reducedMotion]);
@@ -288,6 +315,8 @@ export function WorksSection() {
                 alt={work.imageAlt}
                 width={1200}
                 height={900}
+                loading="lazy"
+                decoding="async"
                 draggable={false}
               />
               <figcaption className="tile__caption">
@@ -316,8 +345,9 @@ export function WorksSection() {
               {work.team}
             </p>
             {work.links.map((link) => (
-              <a key={link.href} href={link.href}>
-                {link.kind}
+              // Screen readers reach these by reading; the visible panel has the tab stops.
+              <a key={link.href} href={link.href} tabIndex={-1}>
+                {link.label ?? link.kind}
               </a>
             ))}
           </li>

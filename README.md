@@ -11,6 +11,8 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
+- **Sleeps at rest.** When nothing is moving the site requests no animation frames and hides its empty canvases.
+- **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
 
 ## How the engine works
@@ -49,6 +51,8 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **Typed arrays over particle objects.** Reusing the same buffers avoids per-particle allocation and garbage collection during animation. The cost is less readable indexing.
 - **Critically damped springs.** Particles arrive quickly without overshoot, so text settles instead of bouncing.
 - **DPR capped at 2.** Higher densities cost fill rate for little visible gain.
+- **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
+- **Depth by brightness, not transparency.** Overlapping tiles in Works stay opaque and darken, so none shows through another.
 - **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes.
 
 ## Run locally

@@ -16,7 +16,7 @@ import { assignBandTargets, bandAlpha } from "./targets/band";
 import { applyFieldTargets } from "./targets/field";
 import { seedCollapse, stepGravity } from "./targets/physics";
 import { sampleElements, sampleText } from "./targets/textMask";
-import { subscribe } from "./ticker";
+import { createLoop } from "./ticker";
 
 export interface EngineOptions {
   getRevealElements: () => HTMLElement[];
@@ -54,7 +54,6 @@ export class GlyphEngine {
   private rippleY = 0;
   private rippleAt = -1;
 
-  private unsubscribe: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
 
@@ -83,7 +82,8 @@ export class GlyphEngine {
     this.atlas = getAtlas(mono, fg, this.dpr);
 
     this.enterPhase(this.opts.skipIntro ? "idle" : "loading");
-    this.unsubscribe = subscribe(this.tick);
+    this.canvas.style.visibility = "visible";
+    this.loop.wake();
 
     this.resizeObserver = new ResizeObserver(() => this.measure());
     this.resizeObserver.observe(document.documentElement);
@@ -91,8 +91,7 @@ export class GlyphEngine {
 
   destroy(): void {
     this.destroyed = true;
-    this.unsubscribe?.();
-    this.unsubscribe = null;
+    this.loop.sleep();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.atlas = null;
@@ -267,6 +266,8 @@ export class GlyphEngine {
     if (this.mode === "intro" || this.destroyed) return;
     this.mode = "hero";
     this.heroActive = true;
+    this.canvas.style.visibility = "visible";
+    this.loop.wake();
     this.assignHero();
 
     const p = this.p;
@@ -319,12 +320,17 @@ export class GlyphEngine {
     if (this.mode === "intro") this.updateIntro(dt);
     else if (this.mode === "hero" || this.heroActive) this.updateHero(dt);
     else if (this.p.count === 0) {
+      // Nothing left to draw. Hide the full-screen layer and sleep until the next hover.
       this.ctx.clearRect(0, 0, this.w, this.h);
+      this.canvas.style.visibility = "hidden";
+      this.loop.sleep();
       return;
     }
 
     this.draw();
   };
+
+  private loop = createLoop(this.tick);
 
   private updateIntro(dt: number): void {
     const p = this.p;

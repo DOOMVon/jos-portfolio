@@ -134,16 +134,22 @@ export function IntroSequence({
 
   return (
     <GlyphProvider value={api}>
+      <a className="skip-link" href="#malvin">
+        Skip to content
+      </a>
+
       {/* Same reveal gate as the landing, so the bar still fades up with it. */}
       <div className="nav-host" data-revealed={revealed} ref={navRef}>
         {nav}
       </div>
 
-      <div className="page" data-revealed={revealed} ref={pageRef}>
-        {landing}
-      </div>
+      <main>
+        <div className="page" data-revealed={revealed} ref={pageRef}>
+          {landing}
+        </div>
 
-      {children}
+        {children}
+      </main>
 
       <canvas
         ref={canvasRef}

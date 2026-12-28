@@ -11,7 +11,8 @@ function frame(now: number): void {
 
   for (const fn of subscribers) fn(now, dt);
 
-  raf = requestAnimationFrame(frame);
+  // The last subscriber may have just gone to sleep from inside its own tick.
+  raf = subscribers.size > 0 ? requestAnimationFrame(frame) : 0;
 }
 
 function start(): void {
@@ -43,5 +44,22 @@ export function subscribe(fn: TickFn): () => void {
   return () => {
     subscribers.delete(fn);
     if (subscribers.size === 0) stop();
+  };
+}
+
+/**
+ * A subscription that can sleep. A live rAF makes the browser produce a frame even when
+ * nothing has changed, so anything at rest should let go of the ticker until it is needed.
+ */
+export function createLoop(fn: TickFn): { wake: () => void; sleep: () => void } {
+  let release: (() => void) | null = null;
+  return {
+    wake: () => {
+      if (!release) release = subscribe(fn);
+    },
+    sleep: () => {
+      release?.();
+      release = null;
+    },
   };
 }

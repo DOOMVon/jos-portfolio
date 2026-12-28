@@ -63,7 +63,7 @@ export function InfoBlock({
 
     const bg =
       getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
-      "#181818";
+      "#181816";
     const fg =
       getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
       "#f5f5f0";

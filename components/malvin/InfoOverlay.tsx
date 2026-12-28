@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AssembleBehaviour } from "@/lib/glyph/behaviours/assemble";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import type { Block } from "@/lib/malvin/content";
@@ -18,6 +19,7 @@ export function InfoOverlay({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const surfaceRef = useRef<GlyphSurface | null>(null);
   const behaviourRef = useRef<AssembleBehaviour | null>(null);
   const rafRef = useRef<number>(0);
@@ -49,9 +51,23 @@ export function InfoOverlay({
     return () => cancelAnimationFrame(id);
   }, [reducedMotion]);
 
+  // Focus moves into the dialog and returns to the card that opened it.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") requestClose();
+      if (e.key === "Tab") {
+        // Two stops: the panel, so arrow keys scroll it, and Close.
+        e.preventDefault();
+        const close = closeRef.current;
+        if (document.activeElement === close) panelRef.current?.focus();
+        else close?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -64,8 +80,9 @@ export function InfoOverlay({
     if (!canvas || !panel) return;
 
     const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--fg")
+        .trim() || "#f5f5f0";
 
     const surface = new GlyphSurface(canvas, { capacity: 2600, color: fg });
     const behaviour = new AssembleBehaviour();
@@ -75,7 +92,7 @@ export function InfoOverlay({
     behaviourRef.current = behaviour;
 
     const els = Array.from(
-      panel.querySelectorAll<HTMLElement>("[data-glyph-target]")
+      panel.querySelectorAll<HTMLElement>("[data-glyph-target]"),
     );
 
     behaviour.open(
@@ -87,7 +104,7 @@ export function InfoOverlay({
         w: fromRect.width,
         h: fromRect.height,
       },
-      performance.now()
+      performance.now(),
     );
     surface.run();
 
@@ -138,7 +155,9 @@ export function InfoOverlay({
     s.run();
   }, [fromRect, onClosed, reducedMotion]);
 
-  return (
+  // Portalled: inside the section it shared a stacking level with Works, which
+  // painted its heading over the open panel.
+  return createPortal(
     <div
       className="overlay"
       data-flipped={flipped}
@@ -157,58 +176,72 @@ export function InfoOverlay({
         role="dialog"
         aria-modal="true"
         aria-label={block.title}
+        tabIndex={-1}
       >
-        <p className="overlay__eyebrow" data-glyph-target>
-          {block.label}
-        </p>
+        <div className="overlay__content">
+          <div className="overlay__head">
+            <p className="overlay__eyebrow" data-glyph-target>
+              {block.label}
+            </p>
+            <button
+              ref={closeRef}
+              type="button"
+              className="overlay__close"
+              onClick={requestClose}
+            >
+              CLOSE
+            </button>
+          </div>
 
-        {block.entries.map((entry, i) => {
-          if (entry.kind === "paragraph") {
-            return (
-              <p className="overlay__body" key={i} data-glyph-target>
-                {entry.text}
-              </p>
-            );
-          }
-          if (entry.kind === "service") {
-            return (
-              <div className="service" key={i}>
-                <span className="service__number" data-glyph-target>
-                  {entry.number}
-                </span>
-                <div className="service__content">
-                  <h3 className="service__title" data-glyph-target>
-                    {entry.title}
-                  </h3>
-                  <p className="overlay__body" data-glyph-target>
-                    {entry.body}
-                  </p>
-                  {entry.stack ? (
-                    <p className="service__stack" data-glyph-target>
-                      {entry.stack}
+          {block.entries.map((entry, i) => {
+            if (entry.kind === "paragraph") {
+              return (
+                <p className="overlay__body" key={i} data-glyph-target>
+                  {entry.text}
+                </p>
+              );
+            }
+            if (entry.kind === "service") {
+              return (
+                <div className="service" key={i}>
+                  <span className="service__number" data-glyph-target>
+                    {entry.number}
+                  </span>
+                  <div className="service__content">
+                    <h3 className="service__title" data-glyph-target>
+                      {entry.title}
+                    </h3>
+                    <p className="overlay__body" data-glyph-target>
+                      {entry.body}
                     </p>
-                  ) : null}
+                    {entry.stack ? (
+                      <p className="service__stack" data-glyph-target>
+                        {entry.stack}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
+              );
+            }
+            return (
+              <div className="tech" key={i}>
+                <span className="tech__category" data-glyph-target>
+                  {entry.category}
+                </span>
+                <p className="tech__items" data-glyph-target>
+                  {entry.items}
+                </p>
+                {entry.note ? (
+                  <p className="tech__note" data-glyph-target>
+                    {entry.note}
+                  </p>
+                ) : null}
               </div>
             );
-          }
-          return (
-            <div className="tech" key={i}>
-              <span className="tech__category" data-glyph-target>
-                {entry.category}
-              </span>
-              <p className="tech__items" data-glyph-target>
-                {entry.items}
-              </p>
-              {entry.note ? (
-                <p className="tech__note" data-glyph-target>
-                  {entry.note}
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
+          })}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

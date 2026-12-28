@@ -116,13 +116,12 @@ export function WorkDetail({
                 rel="noreferrer noopener"
               >
                 <Line
-                  /* Distinct key per row: two DOCUMENTATION links on the same
-                     item would otherwise share a reveal and decode in step. */
-                  text={link.kind}
+                  /* Distinct key per link, or two on one item decode in step. */
+                  text={link.label ?? link.kind}
                   revealKey={`${revealKey}:${i}`}
                   enabled={open && !reducedMotion}
                 />
-                <span aria-hidden="true"> &#8599;</span>
+                <span aria-hidden="true">&#8599;</span>
               </a>
             </li>
           ))}

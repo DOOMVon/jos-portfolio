@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { TrailBehaviour } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
-import { subscribe } from "@/lib/glyph/ticker";
+import { createLoop } from "@/lib/glyph/ticker";
 import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
 import { BookPage, type StrokeStore } from "./BookPage";
 
@@ -37,6 +37,11 @@ export function BlogsSection() {
   const [turning, setTurning] = useState(false);
   const [opened, setOpened] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  /*
+    Narrow screens show one page, not a spread. Left-hand pages have no room there, so
+    the book is re-paginated: every entry gets its own right-hand page and its own turn.
+  */
+  const [single, setSingle] = useState(false);
 
   const spreadRef = useRef(0);
   const turningRef = useRef(false);
@@ -49,7 +54,20 @@ export function BlogsSection() {
 
   const strokes = useRef<StrokeStore>(new Map()).current;
 
-  const turns = Math.max(1, SPREADS - 1);
+  const leaves = useMemo(
+    () => (single ? PAGES.filter((page) => page.kind !== "blank") : PAGES),
+    [single]
+  );
+  const steps = single ? leaves.length : SPREADS;
+  const turns = Math.max(1, steps - 1);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const onChange = () => setSingle(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -139,33 +157,54 @@ export function BlogsSection() {
     const io = new IntersectionObserver(
       ([entry]) => {
         inView = entry.isIntersecting;
+        if (inView) loop.wake();
+        else loop.sleep();
       },
       { rootMargin: "20% 0px" }
     );
-    io.observe(wrap);
+    let painted = "";
 
     const step = (now: number, dt: number) => {
-      if (!inView) return;
-
       const rect = wrap.getBoundingClientRect();
-      const travel = rect.height - window.innerHeight;
+      const travel = rect.height - (stageRef.current?.clientHeight ?? window.innerHeight);
       const p = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
 
       const open = clamp(p / OPEN_SPAN, 0, 1);
       const close = clamp((p - (1 - CLOSE_SPAN)) / CLOSE_SPAN, 0, 1);
       const coverOpen = easeInOut(open) * (1 - easeInOut(close));
 
+      const readSpan = 1 - OPEN_SPAN - CLOSE_SPAN;
+      const raw = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
+
+      const settled = now - lastScroll.current > SETTLE_MS;
+      const target = settled ? Math.round(raw) : raw;
+      const prev = readRef.current;
+      readRef.current += (target - prev) * (reducedMotion ? 1 : Math.min(1, dt * 9));
+      if (Math.abs(target - readRef.current) < 0.0005) readRef.current = target;
+      const read = readRef.current;
+
+      velocity.current = dt > 0 ? (read - prev) / dt / 8 : 0;
+
+      const frame = `${coverOpen.toFixed(4)}|${read.toFixed(4)}`;
+      if (frame === painted) {
+        if (settled) loop.sleep();
+        return;
+      }
+      painted = frame;
+
       const cover = coverRef.current;
       if (cover) {
         cover.style.transform = `rotateY(${-180 * coverOpen}deg)`;
         cover.style.pointerEvents = coverOpen > 0.5 ? "none" : "auto";
         cover.style.zIndex = coverOpen > 0.5 ? "1" : "5";
+        // With no left page to rest on, the cover dissolves as it swings away.
+        cover.style.opacity = single ? String(clamp((0.92 - coverOpen) / 0.4, 0, 1)) : "";
       }
 
       const book = bookRef.current;
       if (book) {
         // A closed book is one page wide. Sliding the container right by half
-        book.style.transform = `translateX(${-25 * (1 - coverOpen)}%)`;
+        book.style.transform = single ? "" : `translateX(${-25 * (1 - coverOpen)}%)`;
         book.dataset.open = String(coverOpen > 0.98);
         /** A shut book is one page wide, so its pages must not exist beside the cover. */
         book.dataset.cover =
@@ -178,17 +217,6 @@ export function BlogsSection() {
         openedRef.current = isOpen;
         setOpened(isOpen);
       }
-
-      const readSpan = 1 - OPEN_SPAN - CLOSE_SPAN;
-      const raw = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
-
-      const settled = now - lastScroll.current > SETTLE_MS;
-      const target = settled ? Math.round(raw) : raw;
-      const prev = readRef.current;
-      readRef.current += (target - prev) * (reducedMotion ? 1 : Math.min(1, dt * 9));
-      const read = readRef.current;
-
-      velocity.current = dt > 0 ? (read - prev) / dt / 8 : 0;
 
       const s = Math.min(turns, Math.floor(read + 0.0005));
       const t = clamp(read - s, 0, 1);
@@ -207,27 +235,44 @@ export function BlogsSection() {
       const leaf = leafRef.current;
       if (leaf) {
         leaf.style.transform = `rotateY(${-180 * easeInOut(t)}deg)`;
+        leaf.style.opacity = single ? String(clamp((0.92 - easeInOut(t)) / 0.4, 0, 1)) : "";
       }
     };
 
-    const unsubscribe = subscribe(step);
+    const loop = createLoop(step);
+    const wake = () => {
+      if (inView) loop.wake();
+    };
+    io.observe(wrap);
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", wake);
     return () => {
-      unsubscribe();
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", wake);
+      loop.sleep();
       io.disconnect();
     };
     // resubscribe the loop on every cover state change.
-  }, [turns, reducedMotion]);
+  }, [turns, reducedMotion, single]);
 
   const slots = useMemo(() => {
     const at = (i: number): Page =>
-      i >= 0 && i < PAGES.length ? PAGES[i] : { kind: "blank", id: `blank-${i}` };
+      i >= 0 && i < leaves.length ? leaves[i] : { kind: "blank", id: `blank-${i}` };
+    if (single) {
+      return {
+        left: at(-1),
+        under: at(spread + 1),
+        leafFront: at(spread),
+        leafBack: at(-2),
+      };
+    }
     return {
       left: at(spread * 2),
       under: at(spread * 2 + 3),
       leafFront: at(spread * 2 + 1),
       leafBack: at(spread * 2 + 2),
     };
-  }, [spread]);
+  }, [spread, single, leaves]);
 
   const drawable = opened && !turning;
 
@@ -237,7 +282,7 @@ export function BlogsSection() {
       id="blogs"
       aria-labelledby="blogs-heading"
       ref={wrapRef}
-      style={{ ["--blogs-spreads" as string]: SPREADS }}
+      style={{ ["--blogs-spreads" as string]: steps }}
     >
       <div className="blogs__stage" ref={stageRef}>
         <header className="blogs__head">
@@ -245,8 +290,8 @@ export function BlogsSection() {
           <ScrambleText
             as="p"
             className="blogs__index"
-            text={`${String(Math.min(spread + 1, SPREADS)).padStart(2, "0")} / ${String(
-              SPREADS
+            text={`${String(Math.min(spread + 1, steps)).padStart(2, "0")} / ${String(
+              steps
             ).padStart(2, "0")}`}
           />
         </header>

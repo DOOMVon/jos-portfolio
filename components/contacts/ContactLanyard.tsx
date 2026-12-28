@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { subscribe } from "@/lib/glyph/ticker";
+import { createLoop } from "@/lib/glyph/ticker";
 import { ID_CARD } from "@/lib/contacts/content";
 
 const NODES = 16;
@@ -38,6 +38,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
   const grabDY = useRef(0);
   const pointer = useRef({ x: 0, y: 0 });
   const accumulator = useRef(0);
+  const wakeRef = useRef<() => void>(() => {});
 
   /** Measuring means the cord always ends where the card starts. */
   const build = useCallback((w: number, h: number, cardH: number) => {
@@ -77,6 +78,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
       build(w, h, card.getBoundingClientRect().height || h * 0.5);
       accumulator.current = 0;
+      wakeRef.current();
     };
 
     measure();
@@ -86,6 +88,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
     const root = getComputedStyle(document.documentElement);
     const fg = root.getPropertyValue("--fg").trim() || "#f5f5f0";
+    const ink = root.getPropertyValue("--bg").trim() || "#181816";
     const mono = root.getPropertyValue("--font-utility").trim() || "monospace";
 
     const place = () => {
@@ -171,7 +174,9 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ctx.fillStyle = fg;
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(24,24,24,0.22)";
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 1;
       for (const [ex, ey] of [
         [lx, ly],
@@ -187,6 +192,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         }
         ctx.stroke();
       }
+      ctx.restore();
 
       const acc: number[] = [0];
       for (let i = 1; i < NODES; i++) {
@@ -195,8 +201,9 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       const total = acc[NODES - 1];
 
       ctx.save();
-      ctx.fillStyle = "rgba(24,24,24,0.62)";
-      ctx.font = `600 9px ${mono}`;
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = ink;
+      ctx.font = `600 11px ${mono}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
@@ -226,16 +233,23 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ctx.restore();
     };
 
+    // The rope is a 120Hz solver. Off screen it has no reason to run.
+    let inView = false;
+    let still = 0;
+    const io = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) wakeRef.current();
+      else loop.sleep();
+    });
+
     const step = (_now: number, dt: number) => {
       const r = rope.current;
       if (!r) return;
 
-      if (reducedMotion) {
-        place();
-        return;
-      }
-
-      accumulator.current = Math.min(accumulator.current + dt, STEP * MAX_STEPS);
+      // Reduced motion still gets the cord, just hanging still.
+      accumulator.current = reducedMotion
+        ? 0
+        : Math.min(accumulator.current + dt, STEP * MAX_STEPS);
       let steps = 0;
       while (accumulator.current >= STEP && steps < MAX_STEPS) {
         simulate();
@@ -249,7 +263,8 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         drawRibbon(ctx);
         ctx.fillStyle = fg;
         ctx.fillRect(r.x[NODES - 1] - RIBBON / 2 - 3, r.y[NODES - 1] - 5, RIBBON + 6, 10);
-        ctx.strokeStyle = "rgba(24,24,24,0.3)";
+        ctx.globalAlpha = 0.3;
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 1;
         ctx.strokeRect(
           r.x[NODES - 1] - RIBBON / 2 - 2.5,
@@ -257,14 +272,28 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
           RIBBON + 5,
           9
         );
+        ctx.globalAlpha = 1;
       }
 
       place();
+
+      // Hanging still: stop solving until it is grabbed or comes back into view.
+      const n = NODES - 1;
+      const moved = Math.abs(r.x[n] - r.px[n]) + Math.abs(r.y[n] - r.py[n]);
+      still = !dragging.current && (reducedMotion || moved < 0.02) ? still + 1 : 0;
+      if (still > 30) loop.sleep();
     };
 
-    const unsubscribe = subscribe(step);
+    const loop = createLoop(step);
+    wakeRef.current = () => {
+      still = 0;
+      if (inView) loop.wake();
+    };
+    io.observe(wrap);
     return () => {
-      unsubscribe();
+      wakeRef.current = () => {};
+      loop.sleep();
+      io.disconnect();
       observer.disconnect();
     };
   }, [build, reducedMotion]);
@@ -279,6 +308,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
     const y = event.clientY - box.top;
 
     dragging.current = true;
+    wakeRef.current();
     grabDX.current = r.x[NODES - 1] - x;
     grabDY.current = r.y[NODES - 1] - y;
     pointer.current = { x, y };
@@ -301,6 +331,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
   const up = (event: React.PointerEvent) => {
     if (!dragging.current) return;
     dragging.current = false;
+    wakeRef.current();
     (event.target as Element).releasePointerCapture?.(event.pointerId);
   };
 
