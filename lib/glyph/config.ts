@@ -111,3 +111,28 @@ export const THROW = {
   stick: 0.64,
   splatTime: 1.7,
 } as const;
+
+export const FOLD = {
+  /** Milliseconds. */
+  time: 380,
+  stagger: 0.26,
+  scatter: 26,
+} as const;
+
+export const STRING = {
+  /** Pixels per second a wave travels. */
+  speed: 1400,
+  stiffness: 90,
+  damping: 3.4,
+  /** How far the cursor can bend it, and how far away it lets go. */
+  bend: 18,
+  reach: 26,
+  limit: 46,
+} as const;
+
+export const KNOCK = {
+  /** How much bigger a letter gets while it is loose. */
+  grow: 2,
+  waveSpeed: 1700,
+  falloff: 420,
+} as const;

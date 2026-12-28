@@ -1,26 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useGlyph } from "@/components/glyph/GlyphContext";
 import { DecodeBehaviour } from "@/lib/glyph/behaviours/decode";
 import { GlyphSurface } from "@/lib/glyph/surface";
-import { sampleElements } from "@/lib/glyph/targets/textMask";
+import { sampleElements, type MaskSample } from "@/lib/glyph/targets/textMask";
 import { createLoop } from "@/lib/glyph/ticker";
+import { useCount } from "@/lib/header";
 import { useReducedMotion } from "@/lib/media";
 import { useScramble } from "@/lib/scramble";
 import { paper } from "@/lib/theme";
+import { NavString, type NavStringHandle } from "./NavString";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const ITEMS = [
-  { label: "HOME", href: "#top", target: "top" },
-  { label: "MALVIN", href: "#malvin", target: "malvin" },
-  { label: "WORKS", href: "#works", target: "works" },
-  { label: "BLOGS", href: "#blogs", target: "blogs" },
-  { label: "CONTACT", href: "#contacts", target: "contacts" },
+  { label: "HOME", title: "Home", href: "#top", target: "top" },
+  { label: "MALVIN", title: "Malvin", href: "#malvin", target: "malvin" },
+  { label: "WORKS", title: "Works", href: "#works", target: "works" },
+  { label: "BLOGS", title: "Blogs", href: "#blogs", target: "blogs" },
+  { label: "CONTACT", title: "Contact", href: "#contacts", target: "contacts" },
 ] as const;
 
-const HIDE_AFTER = 90;
-const SHOW_BELOW = 24;
-const HOVER_BAND = 120;
-const PULL_UP = 48;
+const OPEN_ABOVE = 96;
+const FOLD_BELOW = 136;
+const BACKDROP_AFTER = 40;
+const CLOSE_AFTER = 24;
 
 function NavItem({
   label,
@@ -63,14 +75,23 @@ function NavItem({
   );
 }
 
+interface Fold {
+  surface: GlyphSurface;
+  decode: DecodeBehaviour;
+  /** Text shapes by section. They only change with the size of the window. */
+  samples: Map<string, MaskSample>;
+}
+
 export function Nav() {
   const barRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const surfaceRef = useRef<GlyphSurface | null>(null);
-  const decodeRef = useRef<DecodeBehaviour | null>(null);
-  const appliedRef = useRef("");
+  const stringRef = useRef<NavStringHandle>(null);
+  const foldRef = useRef<Fold | null>(null);
+  const tapRef = useRef<(open: boolean) => void>(() => {});
+  const { header } = useGlyph();
   const reducedMotion = useReducedMotion();
   const [active, setActive] = useState<string>("top");
+  const [wanted, setWanted] = useState(false);
 
   const located = useRef("top");
   const heading = useRef<string | null>(null);
@@ -112,78 +133,55 @@ export function Nav() {
   const go = useCallback((target: string) => {
     if (target !== located.current) heading.current = target;
     setActive(target);
+    tapRef.current(false);
   }, []);
 
-  const apply = useCallback(() => {
-    const bar = barRef.current;
-    const decode = decodeRef.current;
-    if (!bar || !decode) return;
-    const v = decode.value;
-    const value = v > 0.995 ? "1" : v < 0.005 ? "0" : v.toFixed(3);
-    if (value === appliedRef.current) return;
-    appliedRef.current = value;
-    bar.style.setProperty("--nav-decode", value);
+  const folded = active !== "top" && !wanted;
+  const foldedRef = useRef(folded);
+  const shape = folded ? active : "open";
+  const shapeRef = useRef(shape);
+
+  useEffect(() => {
+    document.documentElement.dataset.header = "live";
+    return () => {
+      delete document.documentElement.dataset.header;
+    };
   }, []);
 
   useEffect(() => {
-    if (reducedMotion) return;
     const bar = barRef.current;
-    const canvas = canvasRef.current;
-    if (!bar || !canvas) return;
-
-    const surface = new GlyphSurface(canvas, { capacity: 700, color: paper() });
-    const decode = new DecodeBehaviour();
-    decode.sampler = sampleElements;
-    decode.source = () =>
-      Array.from(bar.querySelectorAll<HTMLElement>("[data-nav-label]"));
-    decode.origin = () => {
-      const r = canvas.getBoundingClientRect();
-      return { x: r.left, y: r.top };
-    };
-
-    surface.mount();
-    surface.setBehaviour(decode);
-    surfaceRef.current = surface;
-    decodeRef.current = decode;
-
+    if (!bar) return;
     let hovering = false;
     let focused = false;
-    let pulled = false;
-    let hidden = false;
-    let turn = window.scrollY;
-    const touch = window.matchMedia("(hover: none)").matches;
+    let tapped = false;
+    let tappedAt = 0;
 
-    const loop = createLoop(() => {
-      apply();
-      if (appliedRef.current === String(decode.target)) loop.sleep();
-    });
-
-    const evaluate = () => {
-      const y = window.scrollY;
-      if (!hidden && y > HIDE_AFTER) hidden = true;
-      else if (hidden && y < SHOW_BELOW) hidden = false;
-
-      if (touch) {
-        if (y > turn) {
-          turn = y;
-          pulled = false;
-        } else if (turn - y > PULL_UP) {
-          pulled = true;
-        }
-        if (pulled) turn = Math.min(turn, y + PULL_UP + 1);
-      }
-
-      bar.dataset.over = String(y > HIDE_AFTER);
-
-      const next = hovering || focused || pulled || !hidden ? 0 : 1;
-      if (decode.target !== next) {
-        decode.target = next;
-        surface.run();
-      }
-      loop.wake();
+    const evaluate = () => setWanted(hovering || focused || tapped);
+    tapRef.current = (open) => {
+      tapped = open;
+      tappedAt = window.scrollY;
+      evaluate();
     };
 
-    const onScroll = () => evaluate();
+    const onScroll = () => {
+      const y = window.scrollY;
+      bar.dataset.over = String(y > BACKDROP_AFTER);
+      if (tapped && Math.abs(y - tappedAt) > CLOSE_AFTER) tapRef.current(false);
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const near = event.clientY < (hovering ? FOLD_BELOW : OPEN_ABOVE);
+      if (near === hovering) return;
+      hovering = near;
+      evaluate();
+    };
+    const onLeave = () => {
+      hovering = false;
+      evaluate();
+    };
+    const onDown = (event: PointerEvent) => {
+      if (tapped && !bar.contains(event.target as Node)) tapRef.current(false);
+    };
     const onFocusIn = (event: FocusEvent) => {
       focused = (event.target as Element).matches(":focus-visible");
       evaluate();
@@ -192,50 +190,177 @@ export function Nav() {
       focused = false;
       evaluate();
     };
-    const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
-      const near = event.clientY < HOVER_BAND;
-      if (near !== hovering) {
-        hovering = near;
-        evaluate();
-      }
-    };
 
-    const observer = new ResizeObserver(() => decode.invalidate());
-    observer.observe(bar);
-
+    const page = document.documentElement;
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointermove", onPointer, { passive: true });
+    window.addEventListener("pointerdown", onDown);
+    page.addEventListener("pointerleave", onLeave);
     bar.addEventListener("focusin", onFocusIn);
     bar.addEventListener("focusout", onFocusOut);
-    evaluate();
-
     return () => {
-      loop.sleep();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("pointerdown", onDown);
+      page.removeEventListener("pointerleave", onLeave);
       bar.removeEventListener("focusin", onFocusIn);
       bar.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (reducedMotion || !canvas) return;
+    const surface = new GlyphSurface(canvas, { capacity: 700, color: paper() });
+    const decode = new DecodeBehaviour();
+    const samples = new Map<string, MaskSample>();
+    surface.mount();
+    surface.setBehaviour(decode);
+    foldRef.current = { surface, decode, samples };
+    const observer = new ResizeObserver(() => samples.clear());
+    observer.observe(canvas);
+    return () => {
       observer.disconnect();
       surface.destroy();
-      surfaceRef.current = null;
-      decodeRef.current = null;
-      bar.style.setProperty("--nav-decode", "0");
-      appliedRef.current = "";
+      foldRef.current = null;
     };
-  }, [apply, reducedMotion]);
+  }, [reducedMotion]);
+
+  useIsomorphicLayoutEffect(() => {
+    const bar = barRef.current;
+    const before = shapeRef.current;
+    if (!bar || before === shape) return;
+    shapeRef.current = shape;
+    foldedRef.current = folded;
+
+    const links = parseFloat(bar.style.getPropertyValue("--links") || "1");
+    // A new title starts empty, whatever the last one was showing.
+    const title =
+      folded && before !== "open"
+        ? 0
+        : parseFloat(bar.style.getPropertyValue("--title") || "0");
+    const show = (t: number) => {
+      const leave = Math.max(0, 1 - t / 0.2);
+      const arrive = Math.max(0, (t - 0.74) / 0.26);
+      const blend = (from: number, coming: boolean) =>
+        String(coming ? from + (1 - from) * arrive : from * leave);
+      bar.style.setProperty("--links", blend(links, !folded));
+      bar.style.setProperty("--title", blend(title, folded));
+    };
+
+    const fold = foldRef.current;
+    if (!fold) {
+      show(1);
+      return;
+    }
+    const { surface, decode, samples } = fold;
+    const sample = (key: string) => {
+      let found = samples.get(key);
+      if (!found) {
+        const parts = key === "open" ? "[data-nav-label]" : "[data-nav-title]";
+        const box = surface.canvas.getBoundingClientRect();
+        found = sampleElements(
+          Array.from(bar.querySelectorAll<HTMLElement>(parts)),
+          600
+        );
+        for (let i = 0; i < found.count; i++) {
+          found.x[i] -= box.left;
+          found.y[i] -= box.top;
+        }
+        samples.set(key, found);
+      }
+      return found;
+    };
+    const from = before === "open" && !decode.isActive() ? sample("open") : null;
+    decode.morph(surface, sample(shape), from);
+    surface.run();
+    show(0);
+    stringRef.current?.strike(0, folded ? 420 : -300);
+
+    const loop = createLoop(() => {
+      show(decode.progress);
+      if (!decode.isActive()) loop.sleep();
+    });
+    loop.wake();
+    return () => loop.sleep();
+  }, [shape, folded]);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const labels = Array.from(
+      bar.querySelectorAll<HTMLElement>("[data-nav-label]")
+    );
+    header.current = {
+      line: () => (foldedRef.current ? null : (stringRef.current?.y() ?? null)),
+      letters: () => {
+        const size = parseFloat(getComputedStyle(labels[0]).fontSize);
+        return labels.flatMap((label, n) => {
+          // Monospaced, so one box per word places every letter.
+          const box = label.getBoundingClientRect();
+          const word = ITEMS[n].label;
+          const step = box.width / word.length;
+          return Array.from(word, (char, i) => ({
+            char,
+            size,
+            x: box.left + step * i + size * 0.3,
+            y: box.top + box.height / 2,
+          }));
+        });
+      },
+      knock: (x, power) => {
+        bar.setAttribute("data-knocked", "");
+        stringRef.current?.strike(x, -900 - power * 900);
+      },
+      shake: (x, power) => stringRef.current?.strike(x, -220 - power * 320),
+      restore: () => bar.removeAttribute("data-knocked"),
+    };
+    return () => {
+      header.current = null;
+    };
+  }, [header]);
+
+  const title = ITEMS.find((item) => item.target === active)?.title;
 
   return (
-    <nav className="nav reveal-region" aria-label="Primary" ref={barRef}>
+    <nav
+      className="nav reveal-region"
+      aria-label="Primary"
+      ref={barRef}
+      data-folded={folded}
+    >
       <canvas ref={canvasRef} className="nav__glyphs" aria-hidden="true" />
-      {ITEMS.map((item) => (
-        <NavItem
-          key={item.label}
-          {...item}
-          current={item.target === active}
-          onGo={go}
-        />
-      ))}
+      <div className="nav__links">
+        {ITEMS.map((item) => (
+          <NavItem
+            key={item.label}
+            {...item}
+            current={item.target === active}
+            onGo={go}
+          />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="nav__fold"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={() => tapRef.current(true)}
+      >
+        <span className="nav__title" data-nav-title>
+          {title}
+        </span>
+        <span className="nav__side">
+          <Count section={active} />
+          <span data-nav-title>MENU</span>
+        </span>
+      </button>
+      <NavString ref={stringRef} still={reducedMotion} />
     </nav>
   );
+}
+
+function Count({ section }: { section: string }) {
+  return <span className="nav__count">{useCount(section)}</span>;
 }

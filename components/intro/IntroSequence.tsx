@@ -11,6 +11,7 @@ import {
 import { GlyphProvider } from "@/components/glyph/GlyphContext";
 import { GlyphEngine } from "@/lib/glyph/engine";
 import type { Horizon } from "@/lib/glyph/horizon";
+import type { HeaderHandle } from "@/lib/header";
 import { SESSION_KEY, type Phase } from "@/lib/glyph/config";
 import { prefersReducedMotion } from "@/lib/media";
 
@@ -35,6 +36,7 @@ export function IntroSequence({
   const navRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<GlyphEngine | null>(null);
   const horizonRef = useRef<Horizon | null>(null);
+  const headerRef = useRef<HeaderHandle | null>(null);
 
   const [status, setStatus] = useState<Status>("pending");
   const [mount, setMount] = useState<Mount>("none");
@@ -83,6 +85,7 @@ export function IntroSequence({
       ],
       getHeroElements: () =>
         Array.from(page.querySelectorAll<HTMLElement>("[data-glyph-hero]")),
+      header: () => headerRef.current,
       skipIntro: mount === "idle",
       floorAt: (seed) => horizonRef.current?.floor(seed) ?? window.innerHeight * 0.9,
       onPhase: (next) => {
@@ -130,6 +133,7 @@ export function IntroSequence({
       introDone: status === "done",
       revealed,
       horizon: horizonRef,
+      header: headerRef,
     }),
     [status, revealed]
   );

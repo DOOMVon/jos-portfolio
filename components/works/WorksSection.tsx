@@ -6,6 +6,7 @@ import { TrailBehaviour, type TrailSource } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { createLoop } from "@/lib/glyph/ticker";
 import { ScrambleText } from "@/components/common/ScrambleText";
+import { setCount } from "@/lib/header";
 import { useReducedMotion } from "@/lib/media";
 import { paper } from "@/lib/theme";
 import { WORKS } from "@/lib/works/content";
@@ -258,6 +259,10 @@ export function WorksSection() {
   }, [detail, reducedMotion]);
 
   const item = WORKS[selected];
+  const count = `${String(selected + 1).padStart(2, "0")} / ${String(
+    WORKS.length
+  ).padStart(2, "0")}`;
+  useEffect(() => setCount("works", count), [count]);
 
   return (
     <section
@@ -278,9 +283,7 @@ export function WorksSection() {
           <ScrambleText
             as="p"
             className="works__index"
-            text={`${String(selected + 1).padStart(2, "0")} / ${String(
-              WORKS.length
-            ).padStart(2, "0")}`}
+            text={count}
           />
         </header>
 

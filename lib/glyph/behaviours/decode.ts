@@ -1,106 +1,77 @@
+import { FOLD } from "../config";
 import { glyphForDepth } from "../atlas";
 import type { GlyphBehaviour, GlyphSurface } from "../surface";
+import type { MaskSample } from "../targets/textMask";
 
-const SPREAD = 46;
+function byX(s: MaskSample): Uint16Array {
+  return Uint16Array.from({ length: s.count }, (_, i) => i).sort(
+    (a, b) => s.x[a] - s.x[b]
+  );
+}
 
 export class DecodeBehaviour implements GlyphBehaviour {
-  source: (() => HTMLElement[]) | null = null;
-  origin: (() => { x: number; y: number }) | null = null;
-  sampler:
-    | ((els: HTMLElement[], max?: number) => { x: Float32Array; y: Float32Array; count: number })
-    | null = null;
+  progress = 1;
 
-  target = 0;
-  private progress = 0;
-
-  private home: { x: Float32Array; y: Float32Array; count: number } | null = null;
-  private drift: Float32Array | null = null;
-  private lastSwap: Float32Array | null = null;
+  private startedAt = 0;
+  private fromX = new Float32Array(0);
+  private fromY = new Float32Array(0);
+  private toX = new Float32Array(0);
+  private toY = new Float32Array(0);
 
   isActive(): boolean {
-    return !(
-      (this.progress < 0.002 && this.target < 0.002) ||
-      (this.progress > 0.998 && this.target > 0.998)
-    );
+    return this.progress < 1;
   }
 
-  get value(): number {
-    return this.progress;
-  }
-
-  invalidate(): void {
-    this.home = null;
-  }
-
-  layout(): void {
-    this.home = null;
-  }
-
-  private ensure(s: GlyphSurface): void {
-    if (this.home || !this.source || !this.sampler) return;
-    const els = this.source();
-    if (els.length === 0) return;
-
-    const sample = this.sampler(els, Math.min(s.p.capacity, 700));
-    if (sample.count === 0) return;
-
-    const o = this.origin?.() ?? { x: 0, y: 0 };
-    const x = new Float32Array(sample.count);
-    const y = new Float32Array(sample.count);
-    for (let i = 0; i < sample.count; i++) {
-      x[i] = sample.x[i] - o.x;
-      y[i] = sample.y[i] - o.y;
-    }
-
-    const drift = new Float32Array(sample.count * 2);
-    for (let i = 0; i < sample.count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 0.35 + Math.random() * 0.65;
-      drift[i * 2] = Math.cos(a) * r;
-      drift[i * 2 + 1] = (Math.sin(a) * r - 0.5) * 0.9;
-    }
-
-    this.home = { x, y, count: sample.count };
-    this.drift = drift;
-    this.lastSwap = new Float32Array(sample.count);
-
+  /** Without `from`, the characters leave from wherever they are now. */
+  morph(s: GlyphSurface, to: MaskSample, from: MaskSample | null): void {
     const p = s.p;
-    p.count = Math.min(p.capacity, sample.count);
-    for (let i = 0; i < p.count; i++) {
-      p.x[i] = x[i];
-      p.y[i] = y[i];
+    const source = from ?? {
+      x: p.x.slice(0, p.count),
+      y: p.y.slice(0, p.count),
+      count: p.count,
+    };
+    if (to.count === 0 || source.count === 0) return;
+
+    const n = Math.min(p.capacity, Math.max(source.count, to.count));
+    const a = byX(source);
+    const b = byX(to);
+    this.fromX = new Float32Array(n);
+    this.fromY = new Float32Array(n);
+    this.toX = new Float32Array(n);
+    this.toY = new Float32Array(n);
+    p.count = n;
+
+    for (let i = 0; i < n; i++) {
+      const f = a[Math.floor((i * source.count) / n)];
+      const t = b[Math.floor((i * to.count) / n)];
+      this.fromX[i] = source.x[f];
+      this.fromY[i] = source.y[f];
+      this.toX[i] = to.x[t];
+      this.toY[i] = to.y[t];
+      p.x[i] = this.fromX[i];
+      p.y[i] = this.fromY[i];
       p.alpha[i] = 0;
-      p.scale[i] = 0.3;
-      p.glyph[i] = s.atlas ? glyphForDepth(s.atlas, 0.4, Math.random()) : 0;
+      if (s.atlas) p.glyph[i] = glyphForDepth(s.atlas, 0.5, Math.random());
     }
+    this.startedAt = performance.now();
+    this.progress = 0;
   }
 
-  update(s: GlyphSurface, dt: number, now: number): void {
-    this.ensure(s);
-    const home = this.home;
-    const drift = this.drift;
-    const swap = this.lastSwap;
-    if (!home || !drift || !swap || !s.atlas) return;
-
-    this.progress += (this.target - this.progress) * Math.min(1, dt * 5.5);
-    const q = this.progress;
-
-    const field = Math.sin(Math.min(1, Math.max(0, q)) * Math.PI);
-
+  update(s: GlyphSurface, _dt: number, now: number): void {
+    const t = Math.min(1, Math.max(0, (now - this.startedAt) / FOLD.time));
+    this.progress = t;
     const p = s.p;
+    const shown = Math.min(1, t / 0.1, (1 - t) / 0.16);
+
     for (let i = 0; i < p.count; i++) {
-      const stagger = 1 - (i / p.count) * 0.35;
-      const local = Math.min(1, Math.max(0, q * (1 + 0.35) - (1 - stagger)));
-
-      p.x[i] = home.x[i] + drift[i * 2] * SPREAD * local;
-      p.y[i] = home.y[i] + drift[i * 2 + 1] * SPREAD * local;
-      p.scale[i] = 0.3 - local * 0.06;
-      p.alpha[i] = field * (0.35 + 0.55 * (1 - local));
-
-      if (field > 0.06 && now - swap[i] > 70 + (i % 7) * 26) {
-        swap[i] = now;
-        p.glyph[i] = glyphForDepth(s.atlas, 0.2 + local * 0.5, Math.random());
-      }
+      const wait = (i / p.count) * FOLD.stagger;
+      const k = Math.min(1, Math.max(0, (t - wait) / (1 - FOLD.stagger)));
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+      const loose = Math.sin(e * Math.PI) * (p.seed[i] - 0.5) * FOLD.scatter;
+      p.x[i] = this.fromX[i] + (this.toX[i] - this.fromX[i]) * e;
+      p.y[i] = this.fromY[i] + (this.toY[i] - this.fromY[i]) * e + loose;
+      p.scale[i] = 0.3;
+      p.alpha[i] = shown * (0.55 + 0.45 * p.seed[i]);
     }
   }
 }

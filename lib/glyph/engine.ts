@@ -1,11 +1,14 @@
-import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
+import { getAtlas, glyphForDepth, letterGlyph, type GlyphAtlas } from "./atlas";
 import { easeAlphaStep, springStep } from "./integrator";
+import type { HeaderHandle } from "../header";
 import { drawParticles } from "./renderer";
 import {
+  ATLAS_FONT_PX,
   DENSITY,
   FIELD_MIN_DWELL,
   HERO,
   HOLD,
+  KNOCK,
   LOADING_FORM_RATIO,
   MAX_DPR,
   PHASES,
@@ -28,6 +31,7 @@ export interface EngineOptions {
   reducedMotion?: boolean;
   skipIntro?: boolean;
   floorAt?: (seed: number) => number;
+  header?: () => HeaderHandle | null;
 }
 
 type HoldPhase = "gather" | "fall" | "fly" | "splat" | "rebuild";
@@ -41,7 +45,11 @@ export interface Release {
 const LEFT = 1;
 const RIGHT = 2;
 const TOP = 3;
+const SHAKEN = 8;
 const LOOSE = 9;
+
+/** Room for the letters of the header. */
+const SPARE = 40;
 
 export class GlyphEngine {
   private canvas: HTMLCanvasElement;
@@ -80,6 +88,7 @@ export class GlyphEngine {
   private onRebuilt: (() => void) | null = null;
   private onImpact: ((x: number, y: number, power: number) => void) | null = null;
   private impactAt = 0;
+  private knocked = false;
 
   private ballX = 0;
   private ballY = 0;
@@ -102,7 +111,7 @@ export class GlyphEngine {
     this.canvas = canvas;
     this.ctx = ctx;
     this.opts = opts;
-    this.p = createParticles(DENSITY.desktop);
+    this.p = createParticles(DENSITY.desktop + SPARE);
   }
 
   start(): void {
@@ -244,7 +253,7 @@ export class GlyphEngine {
     if (sample.count === 0) return;
 
     const p = this.p;
-    p.count = Math.min(p.capacity, sample.count);
+    p.count = Math.min(this.budget, sample.count);
     this.used = p.count;
     for (let i = 0; i < p.count; i++) {
       p.hx[i] = sample.x[i];
@@ -312,6 +321,7 @@ export class GlyphEngine {
 
   exitHero(): void {
     if (!this.heroActive) return;
+    this.returnLetters();
     this.hold = null;
     this.onRebuilt = null;
     this.heroActive = false;
@@ -420,7 +430,7 @@ export class GlyphEngine {
   }
 
   private globePoint(i: number, stretch: number, ux: number, uy: number): void {
-    const lat = 1 - (2 * (i + 0.5)) / this.p.count;
+    const lat = 1 - (2 * (i + 0.5)) / this.used;
     const ring = Math.sqrt(1 - lat * lat);
     const a = i * 2.39996 + this.spin;
     const sz = Math.sin(a) * ring;
@@ -450,6 +460,7 @@ export class GlyphEngine {
     const stretch = Math.min(THROW.stretch, speed / 4200);
     const settle = Math.min(1, dt * 14);
     let flying = 0;
+    if (!this.knocked) this.knock(speed);
 
     for (let i = 0; i < p.count; i++) {
       if (p.hit[i] !== 0) {
@@ -483,6 +494,44 @@ export class GlyphEngine {
       this.hold = "splat";
       this.holdAt = this.impactAt || this.clock;
     }
+  }
+
+  private knock(speed: number): void {
+    const header = this.opts.header?.();
+    const line = header?.line();
+    if (!header || !this.atlas || line === null || line === undefined) return;
+    if (this.ballVY >= 0 || this.ballY - this.radius > line) return;
+
+    const p = this.p;
+    const power = speed / THROW.maxSpeed;
+    this.knocked = true;
+    for (const { char, x, y, size } of header.letters()) {
+      if (p.count >= p.capacity) break;
+      const i = p.count++;
+      const away = x - this.ballX;
+      const near = 1 / (1 + Math.abs(away) / KNOCK.falloff);
+      p.x[i] = p.hx[i] = x;
+      p.y[i] = p.hy[i] = y;
+      p.vx[i] =
+        Math.sign(away) * (90 + Math.random() * 320) * near + this.ballVX * 0.2 * near;
+      p.vy[i] = -(120 + Math.random() * 420) * near * (0.5 + power);
+      p.rot[i] = 0;
+      p.vrot[i] = (Math.random() - 0.5) * 16;
+      p.alpha[i] = 1;
+      p.glyph[i] = letterGlyph(this.atlas, char);
+      p.u[i] = size / ATLAS_FONT_PX;
+      p.scale[i] = p.u[i];
+      p.hit[i] = SHAKEN;
+      p.delay[i] = this.clock + (Math.abs(away) / KNOCK.waveSpeed) * 1000;
+    }
+    header.knock(this.ballX, power);
+  }
+
+  private returnLetters(): void {
+    if (!this.knocked) return;
+    this.knocked = false;
+    this.p.count = Math.min(this.p.count, this.used);
+    this.opts.header?.()?.restore();
   }
 
   private strike(i: number, edge: number, speed: number, floor: number): void {
@@ -523,7 +572,11 @@ export class GlyphEngine {
 
   private splatStep(i: number, dt: number): void {
     const p = this.p;
-    const edge = p.hit[i];
+    let edge = p.hit[i];
+    if (edge === SHAKEN) {
+      if (this.clock < p.delay[i]) return;
+      edge = p.hit[i] = LOOSE;
+    }
     if (edge === LOOSE || edge === 0) {
       this.fall(i, dt);
       return;
@@ -637,7 +690,8 @@ export class GlyphEngine {
       p.y[i] += p.vy[i] * dt;
       p.rot[i] *= untwist;
       p.alpha[i] += (1 - p.alpha[i]) * Math.min(1, dt * 8);
-      p.scale[i] += (0.33 - p.scale[i]) * Math.min(1, dt * 6);
+      const size = i < this.used ? 0.33 : p.u[i];
+      p.scale[i] += (size - p.scale[i]) * Math.min(1, dt * 6);
     }
 
     if (t >= HOLD.returnSweep + HOLD.returnTime) {
@@ -646,6 +700,7 @@ export class GlyphEngine {
       this.onRebuilt = null;
       this.onImpact = null;
       resetMotion(p);
+      this.returnLetters();
       p.targetAlpha.fill(1, 0, p.count);
       done?.();
     }
@@ -655,7 +710,11 @@ export class GlyphEngine {
     const p = this.p;
     const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
 
-    p.alpha[i] += (0.5 + p.seed[i] * 0.5 - p.alpha[i]) * Math.min(1, dt * 9);
+    if (i < this.used) {
+      p.alpha[i] += (0.5 + p.seed[i] * 0.5 - p.alpha[i]) * Math.min(1, dt * 9);
+    } else {
+      p.scale[i] += (p.u[i] * KNOCK.grow - p.scale[i]) * Math.min(1, dt * 4);
+    }
     p.vy[i] += HOLD.gravity * dt;
     p.x[i] += p.vx[i] * dt;
     p.y[i] += p.vy[i] * dt;

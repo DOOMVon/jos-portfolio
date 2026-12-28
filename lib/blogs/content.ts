@@ -7,7 +7,7 @@ export interface BlogPost {
   content?: string[];
 }
 
-export const POSTS: BlogPost[] = [
+const POSTS: BlogPost[] = [
   {
     id: "post-01",
     title: "Why I stopped entering competitions",
@@ -88,7 +88,7 @@ export type Page =
   | { kind: "post"; id: string; post: BlogPost; index: number }
   | { kind: "blank"; id: string };
 
-export function paginate(posts: BlogPost[]): Page[] {
+function paginate(posts: BlogPost[]): Page[] {
   const pages: Page[] = [{ kind: "intro", id: "intro" }];
   posts.forEach((post, i) => {
     pages.push({ kind: "post", id: post.id, post, index: i });

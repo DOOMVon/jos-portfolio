@@ -9,6 +9,13 @@ export interface GlyphAtlas {
   dpr: number;
 }
 
+/** After the ramp, so they never show up as texture. */
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+export function letterGlyph(atlas: GlyphAtlas, char: string): number {
+  return atlas.entries + Math.max(0, LETTERS.indexOf(char));
+}
+
 function buildAtlas(
   fontStack: string,
   color: string,
@@ -18,7 +25,7 @@ function buildAtlas(
   const entries = perWeight * ATLAS_WEIGHTS.length;
   const cell = Math.ceil(ATLAS_FONT_PX * 1.4 * dpr);
   const cols = 16;
-  const rows = Math.ceil(entries / cols);
+  const rows = Math.ceil((entries + LETTERS.length) / cols);
 
   const canvas = document.createElement("canvas");
   canvas.width = cols * cell;
@@ -39,6 +46,14 @@ function buildAtlas(
       const cy = Math.floor(index / cols) * cell + cell / 2;
       ctx.fillText(CHARSET[c], cx, cy);
     }
+  }
+
+  ctx.font = `500 ${ATLAS_FONT_PX * dpr}px ${fontStack}`;
+  for (let i = 0; i < LETTERS.length; i++) {
+    const index = entries + i;
+    const cx = (index % cols) * cell + cell / 2;
+    const cy = Math.floor(index / cols) * cell + cell / 2;
+    ctx.fillText(LETTERS[i], cx, cy);
   }
 
   return { canvas, cell, cols, entries, perWeight, dpr };

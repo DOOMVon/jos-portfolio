@@ -26,6 +26,7 @@
   --step--1: clamp(0.75rem, 0.73rem + 0.08vw, 0.8125rem);
   --step-0: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
   --step-1: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
+  --title-size: clamp(1.5rem, 3vw, 2.6rem);
   --hero-size: clamp(1.6rem, 8.5vw, 9rem);
 
   --lh-hero: 0.92;

@@ -21,7 +21,7 @@ const ARROWS: Record<string, { x: number; y: number }> = {
 };
 
 export function Hero() {
-  const { engine, introDone, horizon } = useGlyph();
+  const { engine, introDone, horizon, header } = useGlyph();
   const sectionRef = useRef<HTMLElement>(null);
   const quoteRef = useRef<HTMLHeadingElement>(null);
   const releaseRef = useRef<number | null>(null);
@@ -127,8 +127,10 @@ export function Hero() {
           setHolding(false);
           if (!overRef.current) close();
         },
-        (hitX, hitY, power) =>
-          horizon.current?.shock(hitX, hitY, 0.5 + power * 0.8),
+        (hitX, hitY, power) => {
+          horizon.current?.shock(hitX, hitY, 0.5 + power * 0.8);
+          header.current?.shake(hitX, power);
+        },
         aim,
         when,
       );
@@ -146,7 +148,7 @@ export function Hero() {
         0.45 + released.charge * 0.75,
       );
     },
-    [close, engine, horizon],
+    [close, engine, header, horizon],
   );
 
   const abandon = useCallback(() => {

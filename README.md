@@ -12,6 +12,7 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
+- **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
@@ -40,7 +41,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 
 | Behaviour | Used in |
 |---|---|
-| `decode` | Navigation |
+| `decode` | Header, folding between links and section title |
 | `wave` | About cards |
 | `assemble` | About overlay |
 | `pixel` | Portrait |

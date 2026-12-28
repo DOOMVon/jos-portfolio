@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { createLoop } from "@/lib/glyph/ticker";
 import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
+import { setCount } from "@/lib/header";
 import { useMediaQuery, useReducedMotion } from "@/lib/media";
 import { BookPage, type StrokeStore } from "./BookPage";
 
@@ -209,6 +210,10 @@ export function BlogsSection() {
   }, [spread, single, leaves]);
 
   const drawable = opened && !turning;
+  const count = `${String(Math.min(spread + 1, steps)).padStart(2, "0")} / ${String(
+    steps
+  ).padStart(2, "0")}`;
+  useEffect(() => setCount("blogs", count), [count]);
 
   return (
     <section
@@ -224,9 +229,7 @@ export function BlogsSection() {
           <ScrambleText
             as="p"
             className="blogs__index"
-            text={`${String(Math.min(spread + 1, steps)).padStart(2, "0")} / ${String(
-              steps
-            ).padStart(2, "0")}`}
+            text={count}
           />
         </header>
 
