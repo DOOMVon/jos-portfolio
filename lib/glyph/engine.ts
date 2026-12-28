@@ -1,4 +1,4 @@
-import { getAtlas, glyphForDepth, letterGlyph, type GlyphAtlas } from "./atlas";
+import { getAtlas, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
 import { easeAlphaStep, springStep } from "./integrator";
 import type { HeaderHandle } from "../header";
 import { drawParticles } from "./renderer";
@@ -518,7 +518,7 @@ export class GlyphEngine {
       p.rot[i] = 0;
       p.vrot[i] = (Math.random() - 0.5) * 16;
       p.alpha[i] = 1;
-      p.glyph[i] = letterGlyph(this.atlas, char);
+      p.glyph[i] = textGlyph(this.atlas, char);
       p.u[i] = size / ATLAS_FONT_PX;
       p.scale[i] = p.u[i];
       p.hit[i] = SHAKEN;

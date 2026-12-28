@@ -19,6 +19,8 @@ export interface LabelPaint {
   font: string;
   x: number;
   baseline: number;
+  width: number;
+  size: number;
   letterSpacing: string;
   color: string;
 }
@@ -188,6 +190,12 @@ export class WaveBehaviour implements GlyphBehaviour {
       ctx.globalAlpha = this.gain;
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = this.bodyColor;
+      ctx.globalAlpha = this.gain * 0.72;
+      for (const { x, baseline, width, size } of lines) {
+        ctx.fillRect(x - 6, baseline - size * 1.1, width + 12, size * 1.6);
+      }
+      ctx.globalAlpha = this.gain;
       for (const line of lines) {
         ctx.fillStyle = line.color;
         ctx.font = line.font;

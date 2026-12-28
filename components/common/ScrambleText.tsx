@@ -8,11 +8,14 @@ export function ScrambleText({
   text,
   className,
   id,
+  play = false,
 }: {
   as?: "h2" | "p" | "span";
   text: string;
   className?: string;
   id?: string;
+  /** Decodes once when this turns true. */
+  play?: boolean;
 }) {
   const { ref, start } = useScramble(text);
   const innerRef = useRef<HTMLSpanElement | null>(null);
@@ -33,6 +36,10 @@ export function ScrambleText({
     observer.observe(el);
     return () => observer.disconnect();
   }, [text]);
+
+  useEffect(() => {
+    if (play) start();
+  }, [play, start]);
 
   const enter = useCallback(
     (event: React.PointerEvent) => {

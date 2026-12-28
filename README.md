@@ -12,12 +12,13 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
+- **The land becomes a face.** Scrolling past the landing lifts the characters off the hills and builds a portrait of me out of my own words. The cursor is the lamp, a fast swipe or a click scatters it, and hovering a card rewrites it with that card's text. It then shrinks into the photo card. Keyboard users go straight to the cards.
 - **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
-- **Light first load.** The landing downloads one image (about 10 KB). Works screenshots arrive as the carousel comes near, as AVIF, and are cached permanently.
-- **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
+- **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Works screenshots arrive as the carousel comes near, as AVIF, and are cached permanently.
+- **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro, and the plain photo and cards instead of the portrait.
 
 ## How the engine works
 
@@ -35,6 +36,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Renderer | `lib/glyph/renderer.ts` | Draws each particle with `drawImage` from the atlas |
 | Text mask | `lib/glyph/targets/textMask.ts` | Samples text into points, so particles can land on real headings |
 | Horizon | `lib/glyph/horizon.ts` | Heightfield landscape with hidden-surface removal, no WebGL |
+| Portrait | `lib/glyph/portrait.ts` | Text laid over a face and lit from the cursor. `public/face.webp` holds brightness (red) and surface direction (green, blue) |
 | Surface | `lib/glyph/surface.ts` | Runs a behaviour on any canvas |
 
 ### Behaviours
@@ -56,6 +58,8 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **Typed arrays over particle objects.** Reusing the same buffers avoids per-particle allocation and garbage collection during animation. The cost is less readable indexing.
 - **Critically damped springs.** Particles arrive quickly without overshoot, so text settles instead of bouncing.
 - **DPR capped at 2.** Higher densities cost fill rate for little visible gain.
+- **Stamp once, light many times.** The portrait is about 5,000 letters. While only the light moves they stay on one offscreen sheet and a small light bitmap is composited over it: 3 draws per frame instead of 5,000. They are drawn one by one only in flight.
+- **The photo is the fallback.** If the light data fails to load, or the browser hides canvas pixels, the section stays a photo and four cards.
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
 - **Depth by brightness, not transparency.** Overlapping tiles in Works stay opaque and darken, so none shows through another.
 - **Frame rate before detail.** The landscape draws at about 30 fps and widens its columns on slower devices instead of dropping frames.

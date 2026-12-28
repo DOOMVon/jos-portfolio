@@ -136,3 +136,24 @@ export const KNOCK = {
   waveSpeed: 1700,
   falloff: 420,
 } as const;
+
+export const PORTRAIT = {
+  /** Width of one letter in pixels, and the fewest and most across the face. */
+  cell: 6.6,
+  minCols: 44,
+  maxCols: 96,
+  letter: 1.42,
+  ambient: 0.55,
+  gain: 1.25,
+  /** Strength of the soft light beneath the letters, which holds fine lines together. */
+  under: 0.5,
+  /** Where the light rests, as a share of the picture, and how far in front. */
+  lamp: { x: -0.05, y: 0.12, height: 0.85 },
+  /** Seconds the light keeps moving on its own. */
+  drift: 9,
+  /** Pixels per second. Faster than this pushes the letters. */
+  sweep: 900,
+  reach: 0.2,
+  heal: { k: 46, c: 9.5 },
+  rewrite: 0.55,
+} as const;

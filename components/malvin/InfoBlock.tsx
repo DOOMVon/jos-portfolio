@@ -7,17 +7,19 @@ import { useScramble } from "@/lib/scramble";
 import type { Block } from "@/lib/malvin/content";
 import { ink, paper } from "@/lib/theme";
 
-function TitleLine({
+function Line({
   text,
+  className,
   register,
 }: {
   text: string;
+  className: string;
   register: (node: HTMLSpanElement | null, start: () => void) => void;
 }) {
   const { ref, start } = useScramble(text);
   return (
     <span
-      className="card__title-line"
+      className={className}
       ref={(node) => {
         ref.current = node;
         register(node, start);
@@ -33,11 +35,15 @@ export function InfoBlock({
   onOpen,
   reducedMotion,
   hidden,
+  play,
+  onPeek,
 }: {
   block: Block;
   onOpen: (rect: DOMRect) => void;
   reducedMotion: boolean;
   hidden: boolean;
+  play: boolean;
+  onPeek: (id: Block["id"] | null) => void;
 }) {
   const rootRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -55,7 +61,7 @@ export function InfoBlock({
     []
   );
 
-  const typeRef = useRef(new Map<Element, Pick<LabelPaint, "font" | "letterSpacing">>());
+  const typeRef = useRef(new Map<Element, Pick<LabelPaint, "font" | "letterSpacing" | "size">>());
 
   const { ref: hintRef, start: scrambleHint } = useScramble("VIEW");
 
@@ -83,6 +89,7 @@ export function InfoBlock({
           type = {
             font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
             letterSpacing: cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing,
+            size: parseFloat(cs.fontSize),
           };
           typeRef.current.set(node, type);
         }
@@ -92,7 +99,8 @@ export function InfoBlock({
         out.push({
           text: node.textContent ?? "",
           x: rect.left - base.left,
-          baseline: rect.top - base.top + rect.height * 0.78,
+          baseline: rect.top - base.top + rect.height / 2 + type.size * 0.355,
+          width: rect.width,
           color: fg,
           ...type,
         });
@@ -111,6 +119,10 @@ export function InfoBlock({
       waveRef.current = null;
     };
   }, [reducedMotion]);
+
+  useEffect(() => {
+    if (play) for (const { start } of linesRef.current) start();
+  }, [play]);
 
   const enter = useCallback(() => {
     typeRef.current.clear();
@@ -147,14 +159,22 @@ export function InfoBlock({
       type="button"
       className="block block--info card"
       data-hidden={hidden}
-      aria-label={`Open ${block.title}`}
+      aria-label={`Open ${block.title}: ${block.preview.join(", ")}`}
       onPointerEnter={(e) => {
-        if (e.pointerType !== "touch") enter();
+        if (e.pointerType === "touch") return;
+        enter();
+        onPeek(block.id);
       }}
       onPointerMove={move}
       onPointerLeave={(e) => {
-        if (e.pointerType !== "touch") leave();
+        if (e.pointerType === "touch") return;
+        leave();
+        onPeek(null);
       }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(":focus-visible")) onPeek(block.id);
+      }}
+      onBlur={() => onPeek(null)}
       onClick={activate}
     >
       <canvas ref={canvasRef} className="block__canvas" aria-hidden="true" />
@@ -165,9 +185,12 @@ export function InfoBlock({
 
       <span className="card__title">
         {block.labelLines.map((line, i) => (
-          <TitleLine key={i} text={line} register={register} />
+          <Line key={i} className="card__title-line" text={line} register={register} />
         ))}
         <span className="card__rule" aria-hidden="true" />
+        {block.preview.map((line) => (
+          <Line key={line} className="card__preview" text={line} register={register} />
+        ))}
       </span>
 
       <span className="card__foot">

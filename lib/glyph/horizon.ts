@@ -71,6 +71,8 @@ export class Horizon {
   private pull = 0;
   private pullTarget = 0;
   private shocks: Shock[] = [];
+  private taken = 0;
+  private record: number[] | null = null;
 
   private resize: ResizeObserver;
   private io: IntersectionObserver;
@@ -88,10 +90,14 @@ export class Horizon {
 
     this.resize = new ResizeObserver(() => this.measure());
     this.resize.observe(canvas);
-    this.io = new IntersectionObserver(([entry]) => {
-      this.visible = entry.isIntersecting;
-      this.refresh();
-    });
+    // Merely touching the edge of the window counts as intersecting, so ask for a pixel more.
+    this.io = new IntersectionObserver(
+      ([entry]) => {
+        this.visible = entry.isIntersecting;
+        this.refresh();
+      },
+      { rootMargin: "-1px" }
+    );
     this.io.observe(canvas);
   }
 
@@ -119,6 +125,25 @@ export class Horizon {
   gather(amount: number): void {
     this.pullTarget = clamp01(amount);
     this.top = this.canvas.getBoundingClientRect().top;
+  }
+
+  /** Lets go of a share of the land, for something else to be built from. */
+  release(share: number): void {
+    this.taken = clamp01(share);
+  }
+
+  /** Where every character of the land stands, inside its own canvas. */
+  harvest(): { x: Float32Array; y: Float32Array; count: number } {
+    this.record = [];
+    this.draw();
+    const flat = this.record;
+    this.record = null;
+    const count = flat.length / 2;
+    return {
+      x: Float32Array.from({ length: count }, (_, i) => flat[i * 2]),
+      y: Float32Array.from({ length: count }, (_, i) => flat[i * 2 + 1]),
+      count,
+    };
   }
 
   shock(clientX: number, clientY: number, strength: number): void {
@@ -370,6 +395,8 @@ export class Horizon {
 
         const seed =
           this.lattice[((id & 255) * TABLE + ((c + 512) & 255)) & 65535];
+        if (seed < this.taken) continue;
+        this.record?.push(x, y);
         const g = glyphForDepth(atlas, clamp01(light * 0.95), seed, 0.16);
         ctx.globalAlpha = alpha;
         ctx.drawImage(

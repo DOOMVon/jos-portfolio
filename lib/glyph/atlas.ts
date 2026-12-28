@@ -12,8 +12,10 @@ export interface GlyphAtlas {
 /** After the ramp, so they never show up as texture. */
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-export function letterGlyph(atlas: GlyphAtlas, char: string): number {
-  return atlas.entries + Math.max(0, LETTERS.indexOf(char));
+export function textGlyph(atlas: GlyphAtlas, char: string): number {
+  const letter = LETTERS.indexOf(char);
+  if (letter >= 0) return atlas.entries + letter;
+  return atlas.perWeight + Math.max(0, CHARSET.indexOf(char));
 }
 
 function buildAtlas(

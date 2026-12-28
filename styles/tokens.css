@@ -58,6 +58,7 @@
   --section-gap: clamp(72px, 10svh, 140px);
   --tile-w: clamp(200px, 24vw, 380px);
   --tile-ratio: 4 / 3;
+  --malvin-travel: 130svh;
   --works-step: 78svh;
 
   --book-w: min(88vw, 1040px, calc((100svh - 220px) * 1.5));

@@ -473,8 +473,26 @@ body[data-intro="running"] {
   scroll-margin-top: calc(var(--grid) * 6);
 }
 
+.malvin__stage {
+  --photo: 1;
+  --form: 1;
+}
+
+.malvin__face {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 .malvin__head {
-  margin-bottom: clamp(40px, 6svh, 90px);
+  position: relative;
+  z-index: 3;
+  margin-bottom: clamp(36px, 5svh, 72px);
+  transition: opacity var(--dur-base) linear;
 }
 
 .malvin__greet {
@@ -495,12 +513,16 @@ body[data-intro="running"] {
   line-height: 1;
 }
 
-.malvin__eyebrow {
+.malvin__stage[data-arrived="false"] .malvin__head {
+  opacity: 0;
+}
+
+.malvin__intro {
+  max-width: 34ch;
   margin: calc(var(--grid) * 2) 0 0;
-  font-family: var(--font-utility);
-  font-size: var(--step--1);
-  font-weight: var(--weight-utility);
-  letter-spacing: var(--tracking-utility);
+  font-size: var(--step-1);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
   color: var(--fg-metadata);
 }
 
@@ -546,10 +568,12 @@ body[data-intro="running"] {
 
 .block--photo {
   padding: 0;
+  background: var(--bg);
 }
 
 .block__canvas {
   position: absolute;
+  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -563,6 +587,8 @@ body[data-intro="running"] {
   object-fit: cover;
   filter: grayscale(1) contrast(1.04);
   user-select: none;
+  opacity: var(--photo);
+  transition: opacity 260ms linear;
 }
 
 .card__index,
@@ -629,6 +655,20 @@ body[data-intro="running"] {
   height: var(--hairline-w);
   margin-top: calc(var(--grid) * 2);
   background: var(--ink-rule);
+}
+
+.card__preview {
+  display: block;
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  font-weight: var(--weight-utility);
+  line-height: 1.7;
+  color: var(--ink-metadata);
+  white-space: pre;
+}
+
+.card__rule + .card__preview {
+  margin-top: calc(var(--grid) * 2);
 }
 
 .overlay {
@@ -748,6 +788,10 @@ body[data-intro="running"] {
   margin-bottom: 0;
 }
 
+.overlay__head + .overlay__body {
+  margin-top: calc(var(--grid) * 3.5);
+}
+
 .service {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -822,14 +866,31 @@ body[data-intro="running"] {
     grid-template-columns: repeat(2, 1fr);
   }
   .block {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 8 / 5;
+  }
+  .block--photo {
+    grid-row: 1 / span 3;
+    grid-column: 1;
+    aspect-ratio: auto;
+    height: 100%;
   }
 }
 
 @media (max-width: 639px) {
+  .block {
+    aspect-ratio: auto;
+    height: 232px;
+    padding: calc(var(--grid) * 1.5);
+  }
   .block--photo {
+    grid-row: 1;
     grid-column: 1 / -1;
-    aspect-ratio: 1 / 1;
+    padding: 0;
+    height: auto;
+    aspect-ratio: var(--card-ratio);
+  }
+  .block--info:last-of-type {
+    grid-column: 1 / -1;
   }
   .overlay {
     padding: var(--grid);
@@ -847,8 +908,46 @@ body[data-intro="running"] {
   .malvin__grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Same query as SCENE in MalvinSection.tsx. */
+@media (min-width: 1024px) and (min-height: 680px) and (min-aspect-ratio: 1/1) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .malvin {
+    height: calc(100svh + var(--malvin-travel));
+    padding: 0;
+    scroll-margin-top: 0;
+  }
+  .malvin__stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    padding: calc(var(--nav-top) + var(--title-size) + var(--grid) * 8)
+      var(--margin) 0;
+  }
   .block {
-    aspect-ratio: 5 / 3;
+    --on: clamp(0, calc((var(--form) - var(--turn)) / 0.6), 1);
+    height: min(
+      calc((100vw - var(--margin) * 2 - var(--block-gap) * 3) / 3),
+      calc(100svh - 400px)
+    );
+    aspect-ratio: auto;
+    /* Wipes up from the lower edge and leaves room for the outline. */
+    clip-path: inset(
+      calc((1 - var(--on)) * 112% - 12px) -12px -12px -12px
+    );
+  }
+  .block:nth-child(1) {
+    --turn: 0;
+  }
+  .block:nth-child(2) {
+    --turn: 0.13;
+  }
+  .block:nth-child(3) {
+    --turn: 0.26;
+  }
+  .block:nth-child(4) {
+    --turn: 0.4;
   }
 }
 

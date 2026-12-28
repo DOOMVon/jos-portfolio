@@ -23,7 +23,7 @@ const useIsomorphicLayoutEffect =
 
 const ITEMS = [
   { label: "HOME", title: "Home", href: "#top", target: "top" },
-  { label: "MALVIN", title: "Malvin", href: "#malvin", target: "malvin" },
+  { label: "MALVIN", title: "About", href: "#malvin", target: "malvin" },
   { label: "WORKS", title: "Works", href: "#works", target: "works" },
   { label: "BLOGS", title: "Blogs", href: "#blogs", target: "blogs" },
   { label: "CONTACT", title: "Contact", href: "#contacts", target: "contacts" },

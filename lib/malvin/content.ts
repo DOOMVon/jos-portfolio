@@ -1,4 +1,4 @@
-export type BlockId = "desc" | "what" | "tech";
+export type BlockId = "who" | "what" | "tech";
 
 export interface Paragraph {
   kind: "paragraph";
@@ -27,19 +27,20 @@ export interface Block {
   number: string;
   label: string;
   labelLines: string[];
-  hint: string;
+  /** Shown on the card itself. */
+  preview: string[];
   title: string;
   entries: Entry[];
 }
 
 export const BLOCKS: Block[] = [
   {
-    id: "desc",
+    id: "who",
     number: "01",
-    label: "DESC",
-    labelLines: ["DESC"],
-    hint: "Who I am",
-    title: "Description",
+    label: "WHO I AM",
+    labelLines: ["WHO", "I AM"],
+    preview: ["Student engineer", "Product builder", "Public speaker"],
+    title: "Who I Am",
     entries: [
       {
         kind: "paragraph",
@@ -60,33 +61,33 @@ export const BLOCKS: Block[] = [
     number: "02",
     label: "WHAT I DO",
     labelLines: ["WHAT", "I DO"],
-    hint: "Services",
+    preview: ["Full-stack web", "Backend and APIs", "UI/UX design"],
     title: "What I Do",
     entries: [
       {
         kind: "service",
         number: "01",
         title: "Full-Stack Web Development",
-        body: "Building web applications end to end, from database to interface. Focused on clean architecture, consistent APIs, and code that still makes sense six months later.",
+        body: "I build web apps end to end, from the database to the interface. I care about clean architecture, consistent APIs, and code that still makes sense six months later.",
         stack: "React/Next.js, Node/Express, Go, PostgreSQL",
       },
       {
         kind: "service",
         number: "02",
         title: "Backend & API Development",
-        body: "Database schema design, REST APIs, authentication, and third-party integrations. For teams that already have a frontend but need a solid server foundation underneath it.",
+        body: "Database schemas, REST APIs, authentication and third-party integrations: the server side a good frontend can rely on.",
       },
       {
         kind: "service",
         number: "03",
         title: "UI/UX Design & Implementation",
-        body: "From wireframe to working components. Not just a Figma mockup handed off to someone else, but design I build through to production myself.",
+        body: "From wireframe to working components. I don't stop at a Figma mockup. I build the design through to production myself.",
       },
       {
         kind: "service",
         number: "04",
-        title: "Product & Technical Consultation",
-        body: "Translating ideas into a technical scope that actually holds. What to build first, what can wait, and what the timeline realistically looks like.",
+        title: "Product & Technical Planning",
+        body: "Turning an idea into a scope a team can build: what comes first, what can wait, and what the timeline realistically looks like.",
       },
     ],
   },
@@ -95,7 +96,7 @@ export const BLOCKS: Block[] = [
     number: "03",
     label: "TECH",
     labelLines: ["TECH"],
-    hint: "Stack",
+    preview: ["React, Next.js", "Node, PostgreSQL", "Go, TypeScript"],
     title: "Tech",
     entries: [
       {
@@ -117,3 +118,30 @@ export const BLOCKS: Block[] = [
     ],
   },
 ];
+
+export const INTRO =
+  "I design and build across the full stack, and I care that it holds up after launch.";
+
+const lettersOnly = (text: string) =>
+  text
+    .toUpperCase()
+    .replace(/['\u2019]/g, "")
+    .replace(/[^A-Z./]+/g, "\u00b7")
+    .replace(/\.(?=\u00b7|$)/g, "");
+
+function wordsOf(entry: Entry): string {
+  if (entry.kind === "paragraph") return entry.text;
+  if (entry.kind === "service") return `${entry.title} ${entry.body}`;
+  return entry.items;
+}
+
+/** What the portrait is written with: the same text the cards open. */
+export const WORDS = {
+  self: `${lettersOnly(`Malvin Jonathan ${INTRO}`)}\u00b7`,
+  ...(Object.fromEntries(
+    BLOCKS.map((block) => [
+      block.id,
+      `${lettersOnly(block.entries.map(wordsOf).join(" "))}\u00b7`,
+    ])
+  ) as Record<BlockId, string>),
+};
