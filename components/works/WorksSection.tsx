@@ -196,7 +196,7 @@ export function WorksSection() {
       const frame = `${index.toFixed(4)}|${maxDepth.toFixed(3)}|${w}|${h}`;
       if (frame === painted.current) {
         // Waiting for the detail timer still needs the clock; after that, nothing does.
-        if (detailRef.current) loop.sleep();
+        if (detailRef.current && Math.abs(target - index) < 0.001) loop.sleep();
         return;
       }
       painted.current = frame;

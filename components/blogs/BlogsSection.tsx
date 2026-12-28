@@ -79,16 +79,36 @@ export function BlogsSection() {
 
   const onDrawStart = useCallback(() => {
     drawingRef.current = true;
-    document.body.style.overflow = "hidden";
   }, []);
 
   const onDrawEnd = useCallback(() => {
     drawingRef.current = false;
-    document.body.style.overflow = "";
   }, []);
 
-  useEffect(() => () => {
-    document.body.style.overflow = "";
+  /*
+    The page must not turn under the pencil. Swallowing the wheel does that without
+    touching layout: hiding overflow also removes the scrollbar, which shifts the book
+    mid-stroke, and it freezes the site if the release is ever missed.
+  */
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      // No button held means the stroke ended somewhere we could not see.
+      if (event.buttons === 0) drawingRef.current = false;
+      if (drawingRef.current) event.preventDefault();
+    };
+    const release = () => {
+      drawingRef.current = false;
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+    };
   }, []);
 
   useEffect(() => {
@@ -187,7 +207,8 @@ export function BlogsSection() {
 
       const frame = `${coverOpen.toFixed(4)}|${read.toFixed(4)}`;
       if (frame === painted) {
-        if (settled) loop.sleep();
+        // Only once the page has truly landed, or it would stop a hair short, still "turning".
+        if (settled && read === target) loop.sleep();
         return;
       }
       painted = frame;

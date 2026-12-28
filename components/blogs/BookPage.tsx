@@ -148,6 +148,10 @@ export function BookPage({
   const move = (event: React.PointerEvent) => {
     const stroke = active.current;
     if (!stroke) return;
+    if (event.buttons === 0) {
+      up(event);
+      return;
+    }
     const at = toLocal(event);
     if (!at) return;
 

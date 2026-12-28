@@ -13,9 +13,12 @@ body {
   height: 100%;
 }
 
-html,
+/*
+  Body only. While html keeps its default, the browser applies body's overflow to the
+  whole viewport. Set it on html too and body becomes its own one-screen box, so any
+  `overflow: hidden` scroll lock collapses the page and throws the reader to the top.
+*/
 body {
-  /* clip, not hidden: hidden would make a scroll container and break sticky. */
   overflow-x: clip;
 }
 
