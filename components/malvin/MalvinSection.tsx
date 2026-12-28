@@ -37,7 +37,7 @@ export function MalvinSection() {
     <section className="malvin" id="malvin" aria-labelledby="malvin-heading">
       {/* Each line decodes independently on hover. */}
       <header className="malvin__head">
-        <ScrambleText as="p" className="malvin__greet" text="Hi, im" />
+        <ScrambleText as="p" className="malvin__greet" text="Hi, I’m" />
         <ScrambleText
           as="h2"
           id="malvin-heading"

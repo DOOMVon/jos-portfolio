@@ -1,0 +1,76 @@
+# Jo's Portfolio
+
+Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in which every particle is a typographic character.
+
+**Live:** https://jos-portfolio.vercel.app
+
+![Characters gathering during the intro](docs/intro.png)
+
+## Highlights
+
+- **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
+- **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
+- **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
+- **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
+- **Skippable intro.** Click anywhere, press Escape or use the button.
+
+## How the engine works
+
+```
+ticker ──> behaviour or phase ──> springs ──> renderer
+(one rAF)     (sets targets)     (integrate)  (blits from atlas)
+```
+
+| Part | File | Job |
+|---|---|---|
+| Ticker | `lib/glyph/ticker.ts` | One shared `requestAnimationFrame` loop. Pauses when the tab is hidden |
+| Particles | `lib/glyph/particles.ts` | Struct-of-arrays storage in typed arrays, allocated once |
+| Integrator | `lib/glyph/integrator.ts` | Damped springs towards each particle's target |
+| Atlas | `lib/glyph/atlas.ts` | Pre-renders every character into one bitmap, cached by font, colour and DPR |
+| Renderer | `lib/glyph/renderer.ts` | Draws each particle with `drawImage` from the atlas |
+| Text mask | `lib/glyph/targets/textMask.ts` | Samples text into points, so particles can land on real headings |
+| Surface | `lib/glyph/surface.ts` | Runs a behaviour on any canvas |
+
+### Behaviours
+
+| Behaviour | Used in |
+|---|---|
+| `decode` | Navigation |
+| `wave` | About cards |
+| `assemble` | About overlay |
+| `pixel` | Portrait |
+| `trail` | Works carousel and blog book |
+| `updraft` | Contact headline |
+
+## Decisions and trade-offs
+
+- **Canvas 2D over WebGL.** At a few thousand glyphs, an atlas and `drawImage` are enough, with no shader code or 3D library to ship. Far higher particle counts would need WebGL.
+- **Typed arrays over particle objects.** Reusing the same buffers avoids per-particle allocation and garbage collection during animation. The cost is less readable indexing.
+- **Critically damped springs.** Particles arrive quickly without overshoot, so text settles instead of bouncing.
+- **DPR capped at 2.** Higher densities cost fill rate for little visible gain.
+- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes.
+
+## Run locally
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run typecheck
+npm run build
+```
+
+The intro plays once per browser session. To replay it, clear `jo:intro:v1` from session storage.
+
+## Structure
+
+```
+app/          Layout, metadata, global styles
+components/   One folder per section
+lib/glyph/    Particle engine, behaviours and targets
+lib/*/        Section content and data
+public/       Images
+```
+
+## Stack
+
+Next.js 15, React 19, TypeScript, Canvas 2D, plain CSS, Geist Sans and Mono. Deployed on Vercel.

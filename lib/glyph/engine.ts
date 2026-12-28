@@ -3,11 +3,11 @@ import { easeAlphaStep, springStep } from "./integrator";
 import { drawParticles } from "./renderer";
 import {
   DENSITY,
-  FIELD_MIN_DWELL,
   HERO,
   LOADING_FORM_RATIO,
   MAX_DPR,
   PHASES,
+  SKIP_MIN_DWELL,
   SPRINGS,
   type Phase,
 } from "./config";
@@ -257,9 +257,13 @@ export class GlyphEngine {
   }
 
   skip(): boolean {
-    if (this.phase !== "field") return false;
-    if (this.clock - this.phaseStart < FIELD_MIN_DWELL) return false;
-    this.enterPhase("collapse");
+    if (this.phase === "reveal" || this.phase === "idle") return false;
+    if (this.phase === "loading" && this.clock - this.phaseStart < SKIP_MIN_DWELL) {
+      return false;
+    }
+    // Straight to the handoff. Easing out through collapse would cost 2s more.
+    resetMotion(this.p);
+    this.enterPhase("reveal");
     return true;
   }
 

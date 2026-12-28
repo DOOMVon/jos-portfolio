@@ -2,10 +2,23 @@ import type { Metadata, Viewport } from "next";
 import { fontClassNames } from "@/lib/fonts";
 import "./globals.css";
 
+const title = "Malvin Jonathan | Full-Stack Developer and UI/UX Designer";
+const description =
+  "Malvin Jonathan. Software engineering, interaction design, and things built on purpose.";
+
 export const metadata: Metadata = {
-  title: "Jo's Portfolio",
-  description:
-    "Malvin Jonathan. Software engineering, interaction design, and things built on purpose.",
+  metadataBase: new URL("https://jos-portfolio.vercel.app"),
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Jo's Portfolio",
+    title,
+    description,
+  },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {
