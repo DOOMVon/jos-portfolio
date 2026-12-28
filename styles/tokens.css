@@ -1,13 +1,5 @@
-/*
-  Nothing here is arbitrary: the type scale is a 1.26 ratio,
-  spacing is an 8px baseline grid, and the timing values mirror lib/glyph/config.ts.
-*/
-
 :root {
-  /*
-    Two primitives, one hue (60deg). Every other shade on the site is one of these
-    at some strength, so nothing can drift to a cooler or warmer grey.
-  */
+  /* Every other shade is mixed from these two. */
   --bg: #181816;
   --fg: #f5f5f0;
 
@@ -22,7 +14,6 @@
   --ink-rule: color-mix(in srgb, var(--bg) 34%, transparent);
   --ink-ruling: color-mix(in srgb, var(--bg) 14%, transparent);
 
-  /* Shadows are the background darkened, never neutral black. */
   --shadow-tint: 8 8 6;
   --shadow-tile: 0 18px 40px -14px rgb(var(--shadow-tint) / 0.72);
   --shadow-card: 0 28px 56px -18px rgb(var(--shadow-tint) / 0.85);
@@ -41,16 +32,11 @@
   --lh-body: 1.45;
   --tracking-hero: -0.03em;
   --tracking-utility: 0.06em;
-  /* Small monospace needs weight as well as size to stay readable on dark. */
   --weight-utility: 500;
 
   --grid: 8px;
   --margin: clamp(20px, 4vw, 56px);
   --nav-top: clamp(20px, 3vw, 34px);
-  /*
-    The navigation bar's own height, expressed from its parts so a fixed bar
-    can be compensated exactly: one line of utility type, its padding, and its rule.
-  */
   --nav-h: calc(var(--step--1) * 1.45 + var(--grid) * 2 + var(--hairline-w));
 
   --dur-fast: 180ms;

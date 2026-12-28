@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AssembleBehaviour } from "@/lib/glyph/behaviours/assemble";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import type { Block } from "@/lib/malvin/content";
+import { paper } from "@/lib/theme";
 
 export function InfoOverlay({
   block,
@@ -51,81 +52,11 @@ export function InfoOverlay({
     return () => cancelAnimationFrame(id);
   }, [reducedMotion]);
 
-  // Focus moves into the dialog and returns to the card that opened it.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     panelRef.current?.focus({ preventScroll: true });
     return () => opener?.focus({ preventScroll: true });
   }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") requestClose();
-      if (e.key === "Tab") {
-        // Two stops: the panel, so arrow keys scroll it, and Close.
-        e.preventDefault();
-        const close = closeRef.current;
-        if (document.activeElement === close) panelRef.current?.focus();
-        else close?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const canvas = canvasRef.current;
-    const panel = panelRef.current;
-    if (!canvas || !panel) return;
-
-    const fg =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--fg")
-        .trim() || "#f5f5f0";
-
-    const surface = new GlyphSurface(canvas, { capacity: 2600, color: fg });
-    const behaviour = new AssembleBehaviour();
-    surface.mount();
-    surface.setBehaviour(behaviour);
-    surfaceRef.current = surface;
-    behaviourRef.current = behaviour;
-
-    const els = Array.from(
-      panel.querySelectorAll<HTMLElement>("[data-glyph-target]"),
-    );
-
-    behaviour.open(
-      surface,
-      els,
-      {
-        x: fromRect.left,
-        y: fromRect.top,
-        w: fromRect.width,
-        h: fromRect.height,
-      },
-      performance.now(),
-    );
-    surface.run();
-
-    // every frame: a class flip at the threshold is enough.
-    const watch = () => {
-      if (behaviour.textReveal > 0.2) setRevealed(true);
-      if (behaviour.state === "idle") {
-        onClosed();
-        return;
-      }
-      rafRef.current = requestAnimationFrame(watch);
-    };
-    rafRef.current = requestAnimationFrame(watch);
-
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-      surface.destroy();
-      surfaceRef.current = null;
-      behaviourRef.current = null;
-    };
-  }, [reducedMotion]);
 
   const requestClose = useCallback(() => {
     if (reducedMotion) {
@@ -155,8 +86,69 @@ export function InfoOverlay({
     s.run();
   }, [fromRect, onClosed, reducedMotion]);
 
-  // Portalled: inside the section it shared a stacking level with Works, which
-  // painted its heading over the open panel.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") requestClose();
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const close = closeRef.current;
+        if (document.activeElement === close) panelRef.current?.focus();
+        else close?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [requestClose]);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const canvas = canvasRef.current;
+    const panel = panelRef.current;
+    if (!canvas || !panel) return;
+
+    const surface = new GlyphSurface(canvas, { capacity: 2600, color: paper() });
+    const behaviour = new AssembleBehaviour();
+    surface.mount();
+    surface.setBehaviour(behaviour);
+    surfaceRef.current = surface;
+    behaviourRef.current = behaviour;
+
+    const els = Array.from(
+      panel.querySelectorAll<HTMLElement>("[data-glyph-target]"),
+    );
+
+    behaviour.open(
+      surface,
+      els,
+      {
+        x: fromRect.left,
+        y: fromRect.top,
+        w: fromRect.width,
+        h: fromRect.height,
+      },
+      performance.now(),
+    );
+    surface.run();
+
+    const watch = () => {
+      if (behaviour.textReveal > 0.2) setRevealed(true);
+      if (behaviour.state === "idle") {
+        onClosed();
+        return;
+      }
+      rafRef.current = requestAnimationFrame(watch);
+    };
+    rafRef.current = requestAnimationFrame(watch);
+
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      surface.destroy();
+      surfaceRef.current = null;
+      behaviourRef.current = null;
+    };
+  }, [reducedMotion]);
+
+  // In a portal so Works cannot paint over it.
   return createPortal(
     <div
       className="overlay"

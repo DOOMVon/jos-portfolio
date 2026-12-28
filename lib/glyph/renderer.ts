@@ -2,10 +2,8 @@ import { ATLAS_FONT_PX } from "./config";
 import type { GlyphAtlas } from "./atlas";
 import type { ParticleBuffer } from "./particles";
 
-/** CSS px width of one atlas cell drawn at scale 1. */
 export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
 
-/** Blit every live particle from the atlas. */
 export function drawParticles(
   ctx: CanvasRenderingContext2D,
   atlas: GlyphAtlas,
@@ -30,7 +28,7 @@ export function drawParticles(
 
     const rot = p.rot[i];
     if (rot > 0.002 || rot < -0.002) {
-      // Set outright. save, translate, rotate and restore cost several times as much.
+      // Much cheaper than save, rotate and restore.
       const cos = Math.cos(rot) * base.a;
       const sin = Math.sin(rot) * base.a;
       ctx.setTransform(cos, sin, -sin, cos, p.x[i] * base.a + base.e, p.y[i] * base.a + base.f);

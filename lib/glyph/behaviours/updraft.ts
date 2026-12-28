@@ -28,10 +28,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
   private hot = false;
   private gain = 0;
 
-  /*
-    The fragments the dissolve throws off are the same ones the build brings back:
-    at `hold` they are handed a target on the letterforms, and at `build` they fly to it.
-  */
   private stage: "idle" | "dissolve" | "hold" | "build" = "idle";
   private stageAt = -1;
   private aim: Int32Array | null = null;
@@ -64,7 +60,7 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     this.points = null;
   }
 
-  private ensurePoints(s: GlyphSurface): void {
+  private ensurePoints(): void {
     if (this.points || !this.source) return;
     const els = this.source();
     if (els.length === 0) return;
@@ -88,7 +84,6 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       if (x[i] > right) right = x[i];
     }
 
-    // Normalised against the ink's own bounds, so the dissolve starts at the
     const hSpan = bottom - top || 1;
     const wSpan = (right - left) / 2 || 1;
     const midX = (left + right) / 2;
@@ -110,7 +105,7 @@ export class UpdraftBehaviour implements GlyphBehaviour {
     const p = s.p;
     if (!this.born) this.layout(s);
     const born = this.born!;
-    this.ensurePoints(s);
+    this.ensurePoints();
 
     const target = this.hot ? 1 : 0;
     this.gain += (target - this.gain) * Math.min(1, dt * (this.hot ? 7 : 2.6));
@@ -155,17 +150,17 @@ export class UpdraftBehaviour implements GlyphBehaviour {
 
     if (build >= 0 && pts0 && this.aim) {
       const k = 1 - Math.pow(1 - build, 3);
+      const drag = Math.pow(0.02, dt);
       for (let i = 0; i < p.count; i++) {
         if (p.alpha[i] <= 0.004 && p.targetAlpha[i] <= 0) continue;
         const t = this.aim[i];
         const tx = pts0.x[t];
         const ty = pts0.y[t];
-        // Critically damped pull, stiffening as the build progresses.
         const stiff = 26 + k * 90;
         p.vx[i] += (tx - p.x[i]) * stiff * dt;
         p.vy[i] += (ty - p.y[i]) * stiff * dt;
-        p.vx[i] *= Math.pow(0.02, dt);
-        p.vy[i] *= Math.pow(0.02, dt);
+        p.vx[i] *= drag;
+        p.vy[i] *= drag;
         p.targetAlpha[i] = build > pts0.ny[t] + 0.06 ? 0 : 0.75;
       }
     }
@@ -227,6 +222,9 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       }
     }
 
+    const dragX = Math.pow(0.25, dt);
+    const dragY = Math.pow(0.55, dt);
+    const fade = Math.pow(0.35, dt);
     let alive = 0;
     for (let i = 0; i < p.count; i++) {
       if (p.alpha[i] <= 0.004 && p.targetAlpha[i] <= 0) continue;
@@ -243,9 +241,9 @@ export class UpdraftBehaviour implements GlyphBehaviour {
       p.rot[i] += p.vrot[i] * dt;
 
       if (build < 0) {
-        p.vx[i] *= Math.pow(0.25, dt);
-        p.vy[i] *= Math.pow(0.55, dt);
-        p.targetAlpha[i] *= Math.pow(0.35, dt);
+        p.vx[i] *= dragX;
+        p.vy[i] *= dragY;
+        p.targetAlpha[i] *= fade;
       }
       alive++;
     }

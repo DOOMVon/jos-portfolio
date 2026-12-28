@@ -116,7 +116,6 @@ export function WorkDetail({
                 rel="noreferrer noopener"
               >
                 <Line
-                  /* Distinct key per link, or two on one item decode in step. */
                   text={link.label ?? link.kind}
                   revealKey={`${revealKey}:${i}`}
                   enabled={open && !reducedMotion}

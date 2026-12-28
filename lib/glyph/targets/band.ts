@@ -56,10 +56,6 @@ export function assignBandTargets(
   return n;
 }
 
-/*
-  The overshoot means the tail of the block is fully lit slightly before
-  the phase ends, so the handoff into the field is never a cut.
-*/
 export function bandAlpha(u: number, progress: number): number {
   const a = (progress * 1.16 - u) * 6.5;
   return a < 0 ? 0 : a > 1 ? 1 : a;

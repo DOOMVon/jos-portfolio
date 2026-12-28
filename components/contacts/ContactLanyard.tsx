@@ -1,18 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef } from "react";
 import { createLoop } from "@/lib/glyph/ticker";
 import { ID_CARD } from "@/lib/contacts/content";
+import { ink, mono, paper } from "@/lib/theme";
 
 const NODES = 16;
 const GRAVITY = 1900;
 const DAMPING = 0.986;
 const PASSES = 12;
 
-/*
-  Verlet carries velocity as the previous frame's displacement, so a varying dt injects energy into the
-  system. Frame timing varies most while the page is scrolling, which is why the card appeared to react to...
-*/
+// Fixed step: the rope gains energy if this varies.
 const STEP = 1 / 120;
 const MAX_STEPS = 8;
 
@@ -40,7 +39,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
   const accumulator = useRef(0);
   const wakeRef = useRef<() => void>(() => {});
 
-  /** Measuring means the cord always ends where the card starts. */
   const build = useCallback((w: number, h: number, cardH: number) => {
     const ropeLen = Math.max(64, h - cardH - 10);
     const seg = ropeLen / (NODES - 1);
@@ -63,6 +61,11 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
     const card = cardRef.current;
     if (!wrap || !canvas || !card) return;
 
+    const fg = paper();
+    const dark = ink();
+    const face = mono();
+    const advance = new Map<string, number>();
+
     let w = 0;
     let h = 0;
     let dpr = 1;
@@ -74,8 +77,8 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
-      const ctx = canvas.getContext("2d");
-      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      advance.clear();
       build(w, h, card.getBoundingClientRect().height || h * 0.5);
       accumulator.current = 0;
       wakeRef.current();
@@ -85,11 +88,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
     const observer = new ResizeObserver(measure);
     observer.observe(wrap);
     observer.observe(card);
-
-    const root = getComputedStyle(document.documentElement);
-    const fg = root.getPropertyValue("--fg").trim() || "#f5f5f0";
-    const ink = root.getPropertyValue("--bg").trim() || "#181816";
-    const mono = root.getPropertyValue("--font-utility").trim() || "monospace";
 
     const place = () => {
       const r = rope.current;
@@ -176,7 +174,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
       ctx.save();
       ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = ink;
+      ctx.strokeStyle = dark;
       ctx.lineWidth = 1;
       for (const [ex, ey] of [
         [lx, ly],
@@ -184,11 +182,10 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ] as Array<[number[], number[]]>) {
         ctx.beginPath();
         for (let i = 0; i < NODES; i++) {
-          const t = i / (NODES - 1);
           const px = ex[i] + (r.x[i] - ex[i]) * 0.22;
           const py = ey[i] + (r.y[i] - ey[i]) * 0.22;
-          i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-          void t;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         }
         ctx.stroke();
       }
@@ -202,8 +199,8 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
       ctx.save();
       ctx.globalAlpha = 0.72;
-      ctx.fillStyle = ink;
-      ctx.font = `600 11px ${mono}`;
+      ctx.fillStyle = dark;
+      ctx.font = `600 11px ${face}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
@@ -212,7 +209,11 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       while (d < total - 4) {
         const ch = RIBBON_TEXT[k % RIBBON_TEXT.length];
         k++;
-        const adv = ctx.measureText(ch).width + 1.2;
+        let adv = advance.get(ch);
+        if (adv === undefined) {
+          adv = ctx.measureText(ch).width + 1.2;
+          advance.set(ch, adv);
+        }
 
         let i = 1;
         while (i < NODES - 1 && acc[i] < d) i++;
@@ -233,7 +234,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       ctx.restore();
     };
 
-    // The rope is a 120Hz solver. Off screen it has no reason to run.
     let inView = false;
     let still = 0;
     const io = new IntersectionObserver(([entry]) => {
@@ -246,7 +246,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       const r = rope.current;
       if (!r) return;
 
-      // Reduced motion still gets the cord, just hanging still.
       accumulator.current = reducedMotion
         ? 0
         : Math.min(accumulator.current + dt, STEP * MAX_STEPS);
@@ -264,7 +263,7 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
         ctx.fillStyle = fg;
         ctx.fillRect(r.x[NODES - 1] - RIBBON / 2 - 3, r.y[NODES - 1] - 5, RIBBON + 6, 10);
         ctx.globalAlpha = 0.3;
-        ctx.strokeStyle = ink;
+        ctx.strokeStyle = dark;
         ctx.lineWidth = 1;
         ctx.strokeRect(
           r.x[NODES - 1] - RIBBON / 2 - 2.5,
@@ -277,7 +276,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
 
       place();
 
-      // Hanging still: stop solving until it is grabbed or comes back into view.
       const n = NODES - 1;
       const moved = Math.abs(r.x[n] - r.px[n]) + Math.abs(r.y[n] - r.py[n]);
       still = !dragging.current && (reducedMotion || moved < 0.02) ? still + 1 : 0;
@@ -324,7 +322,6 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
       x: event.clientX - box.left,
       y: event.clientY - box.top,
     };
-    // Only swallow the gesture once a drag is genuinely in progress, so the
     event.preventDefault();
   };
 
@@ -352,13 +349,11 @@ export function ContactLanyard({ reducedMotion }: { reducedMotion: boolean }) {
           <span>{ID_CARD.serial}</span>
         </div>
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           className="idcard__photo"
           src={ID_CARD.portrait}
           alt="Malvin Jonathan"
-          width={600}
-          height={800}
+          sizes="264px"
           draggable={false}
         />
 

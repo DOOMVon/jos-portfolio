@@ -7,7 +7,6 @@ import type { Horizon } from "@/lib/glyph/horizon";
 export interface GlyphApi {
   engine: () => GlyphEngine | null;
   introDone: boolean;
-  /** True from the moment the wordmark starts turning into the landing. */
   revealed: boolean;
   horizon: React.RefObject<Horizon | null>;
 }

@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 import { Horizon } from "@/lib/glyph/horizon";
+import { prefersReducedMotion } from "@/lib/media";
 
-/** Mounts the landscape behind the landing and shares it with the hero. */
 export function HorizonCanvas() {
   const { revealed, horizon } = useGlyph();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -13,9 +13,7 @@ export function HorizonCanvas() {
     const canvas = canvasRef.current;
     if (!canvas || !revealed) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reducedMotion = prefersReducedMotion();
     let land: Horizon | null = null;
     let cancelled = false;
 

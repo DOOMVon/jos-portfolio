@@ -1,20 +1,15 @@
 import { ATLAS_FONT_PX, ATLAS_WEIGHTS, CHARSET } from "./config";
 
-/*
-  Blitting a sub-rect of one bitmap with drawImage is roughly 4x faster
-  than calling fillText per particle, and it removes text shaping from the frame entirely.
-*/
 export interface GlyphAtlas {
   canvas: HTMLCanvasElement;
   cell: number;
   cols: number;
-  /** Total number of cells: CHARSET.length * ATLAS_WEIGHTS.length. */
   entries: number;
   perWeight: number;
   dpr: number;
 }
 
-export function buildAtlas(
+function buildAtlas(
   fontStack: string,
   color: string,
   dpr: number
@@ -49,7 +44,6 @@ export function buildAtlas(
   return { canvas, cell, cols, entries, perWeight, dpr };
 }
 
-/** Cached atlases, keyed by font stack, colour and DPR. */
 const cache = new Map<string, GlyphAtlas>();
 
 export function getAtlas(

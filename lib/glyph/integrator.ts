@@ -1,6 +1,5 @@
 import type { ParticleBuffer } from "./particles";
 
-/** Critically damped spring towards (tx, ty). No allocation. */
 export function springStep(
   p: ParticleBuffer,
   dt: number,

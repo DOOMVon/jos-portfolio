@@ -3,15 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 import { HOLD } from "@/lib/glyph/config";
+import { prefersReducedMotion } from "@/lib/media";
 import { HoldTip, type HoldTipHandle } from "./HoldTip";
 import { HorizonCanvas } from "./HorizonCanvas";
 
 const TOUCH_HOLD = 2400;
-/** Finger travel, in px, that turns a press into a swipe. */
 const SLOP = 9;
 const TIP = {
   first: "HOLD THE QUOTE, THEN THROW IT",
-  /** They have held it but only let go. One more thing to find. */
   next: "HOLD AGAIN, AND THROW IT",
 } as const;
 const ARROWS: Record<string, { x: number; y: number }> = {
@@ -29,7 +28,6 @@ export function Hero() {
   const pressRef = useRef<number | null>(null);
   const chargeRef = useRef(0);
   const holdingRef = useRef(false);
-  /** Set from the first press until the quote stands again. */
   const busyRef = useRef(false);
   const overRef = useRef(false);
   const calmRef = useRef(false);
@@ -43,11 +41,8 @@ export function Hero() {
   const tipRef = useRef<HoldTipHandle>(null);
 
   useEffect(() => {
-    calmRef.current = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    calmRef.current = prefersReducedMotion();
     if (!introDone || calmRef.current) return;
-    // Straight away. It is the first thing on the page worth knowing.
     const id = window.setTimeout(
       () => setTip((now) => (now === "waiting" ? "first" : now)),
       250,
@@ -82,7 +77,6 @@ export function Hero() {
       if (!e || !introDone || busyRef.current || calmRef.current) return;
 
       if (event.pointerType === "touch") {
-        // No hover on touch, so a tap does both jobs: it opens the field and
         if (!decomposed) {
           e.enterHero();
           setDecomposed(true);
@@ -133,7 +127,6 @@ export function Hero() {
           setHolding(false);
           if (!overRef.current) close();
         },
-        // The land feels the hit, not the throw.
         (hitX, hitY, power) =>
           horizon.current?.shock(hitX, hitY, 0.5 + power * 0.8),
         aim,
@@ -156,7 +149,6 @@ export function Hero() {
     [close, engine, horizon],
   );
 
-  /** Something else took over (scroll, tab switch). Put the quote back at once. */
   const abandon = useCallback(() => {
     if (pressRef.current) window.clearTimeout(pressRef.current);
     pressRef.current = null;
@@ -182,11 +174,11 @@ export function Hero() {
       at.current = { x, y };
       pressRef.current = window.setTimeout(() => {
         pressRef.current = null;
-        // Captured only now. Any earlier and a plain click would pull hover off the quote.
+        // Capturing sooner makes a plain click drop hover on the quote.
         try {
           sectionRef.current?.setPointerCapture(pointerId);
         } catch {
-          return; // Already released.
+          return;
         }
         grab(at.current.x, at.current.y);
       }, HOLD.delay);
@@ -201,7 +193,6 @@ export function Hero() {
         pressRef.current &&
         Math.hypot(event.clientX - x, event.clientY - y) > SLOP
       ) {
-        // Moving before it catches is a swipe or a drag, not a hold.
         window.clearTimeout(pressRef.current);
         pressRef.current = null;
       }
@@ -209,7 +200,7 @@ export function Hero() {
       if (event.pointerType !== "touch" && !busyRef.current)
         tipRef.current?.follow(event.clientX, event.clientY);
       if (!holdingRef.current) return;
-      // Fast moves arrive bundled. The samples inside are what a flick is made of.
+      // Fast moves arrive bundled, and a flick needs every sample.
       const bundled = event.nativeEvent.getCoalescedEvents?.() ?? [];
       for (const e of bundled.length ? bundled : [event.nativeEvent])
         engine()?.moveHold(e.clientX, e.clientY, e.timeStamp);
@@ -220,7 +211,6 @@ export function Hero() {
 
   const lift = useCallback(
     (event: React.PointerEvent) => {
-      // Let go before it caught: a click. The land still answers.
       if (pressRef.current)
         horizon.current?.shock(event.clientX, event.clientY, 0.38);
       letGo(event.clientX, event.clientY, undefined, event.timeStamp);
@@ -231,7 +221,6 @@ export function Hero() {
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
-    // Once the quote is in hand, a moving finger carries it instead of scrolling.
     const onTouchMove = (event: TouchEvent) => {
       if (holdingRef.current && event.cancelable) event.preventDefault();
     };
@@ -290,13 +279,7 @@ export function Hero() {
           }}
           onPointerDown={down}
         >
-          {/*
-          Two line sets, one per breakpoint, broken where the widths come out most even. The hidden set has zero-size
-          rects, and the sampler skips those, so the engine always measures
-          exactly the lines on screen. This is why the quote can never wrap:
-          a browser-inserted break would put the particles somewhere the real
-          type is not, and the breaks are authored instead.
-        */}
+          {/* Lines must not wrap: the engine samples each one as a single run. */}
           <span className="hero__set hero__set--wide">
             <span
               className="hero__mark"
@@ -376,7 +359,7 @@ export function Hero() {
             letGo(c.x, c.y);
           }}
           onBlur={() => {
-            // Only a hold in progress. A mouse press also blurs this, and must survive it.
+            // A mouse press also blurs this, and must not cancel itself.
             if (holdingRef.current) letGo();
           }}
         />

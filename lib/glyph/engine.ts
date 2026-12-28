@@ -19,6 +19,7 @@ import { applyFieldTargets } from "./targets/field";
 import { seedCollapse, stepGravity } from "./targets/physics";
 import { sampleElements, sampleText } from "./targets/textMask";
 import { createLoop } from "./ticker";
+import { mono, paper, token } from "../theme";
 
 export interface EngineOptions {
   getRevealElements: () => HTMLElement[];
@@ -26,19 +27,17 @@ export interface EngineOptions {
   onPhase?: (phase: Phase) => void;
   reducedMotion?: boolean;
   skipIntro?: boolean;
-  /** Where characters land after a burst, in viewport coordinates. */
   floorAt?: (seed: number) => number;
 }
 
 type HoldPhase = "gather" | "fall" | "fly" | "splat" | "rebuild";
 
 export interface Release {
-  /** 0 to 1. 0 means it was let go before it had gathered. */
   charge: number;
   thrown: boolean;
 }
 
-/** What a character is doing after the globe breaks. Stored in ParticleBuffer.hit. */
+/** Values of ParticleBuffer.hit once the globe breaks. */
 const LEFT = 1;
 const RIGHT = 2;
 const TOP = 3;
@@ -87,9 +86,8 @@ export class GlyphEngine {
   private ballVX = 0;
   private ballVY = 0;
   private radius = 0;
-  /** Recent hand positions as t, x, y triples, newest last. */
+  /** Flat list of time, x, y. Newest last. */
   private trail: number[] = [];
-  /** Scratch for globePoint, so the loop allocates nothing. */
   private ox = 0;
   private oy = 0;
   private oz = 0;
@@ -110,16 +108,7 @@ export class GlyphEngine {
   start(): void {
     this.measure();
 
-    const fg =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--fg")
-        .trim() || "#f5f5f0";
-    const mono =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--font-utility")
-        .trim() || "monospace";
-
-    this.atlas = getAtlas(mono, fg, this.dpr);
+    this.atlas = getAtlas(mono(), paper(), this.dpr);
 
     this.enterPhase(this.opts.skipIntro ? "idle" : "loading");
     this.canvas.style.visibility = "visible";
@@ -229,14 +218,9 @@ export class GlyphEngine {
   }
 
   private assignWordmark(): void {
-    const mono =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--font-display")
-        .trim() || "sans-serif";
-
     const sample = sampleText({
       lines: ["JO\u2019S", "PORTFOLIO"],
-      fontStack: mono,
+      fontStack: token("--font-display", "sans-serif"),
       weight: 600,
       widthRatio: this.w < 640 ? 0.86 : 0.62,
       maxWidth: 1080,
@@ -351,11 +335,6 @@ export class GlyphEngine {
     this.p.hit.fill(0);
   }
 
-  isHeroActive(): boolean {
-    return this.heroActive;
-  }
-
-  /** Gather the quote into a globe around this point. */
   startHold(x: number, y: number): boolean {
     if (this.mode === "intro" || this.destroyed) return false;
     if (!this.heroActive) this.enterHero();
@@ -374,7 +353,6 @@ export class GlyphEngine {
     return true;
   }
 
-  /** `at` is when the hand was there, which a busy frame can report late. */
   moveHold(x: number, y: number, at = performance.now()): void {
     this.holdX = x;
     this.holdY = y;
@@ -382,14 +360,12 @@ export class GlyphEngine {
     if (this.trail.length > 90) this.trail.splice(0, 3);
   }
 
-  /** Hand velocity over the last moments, or nothing if it had already stopped. */
   private flick(now: number): { x: number; y: number } {
     const { trail } = this;
     const last = trail.length - 3;
     if (last < 3 || now - trail[last] > 70) return { x: 0, y: 0 };
     let first = last;
     while (first >= 3 && now - trail[first - 3] < 110) first -= 3;
-    // A single jump after a pause: measure from where the hand had been resting.
     if (first === last) first -= 3;
     const dt = Math.min(0.11, Math.max(0.012, (trail[last] - trail[first]) / 1000));
     return {
@@ -402,10 +378,6 @@ export class GlyphEngine {
     return this.charge;
   }
 
-  /**
-   * Let go. With speed behind it the globe is thrown; without, it bursts in place.
-   * `aim` throws it that way regardless, for keyboards.
-   */
   endHold(
     onRebuilt: () => void,
     onImpact: (x: number, y: number, power: number) => void,
@@ -447,10 +419,6 @@ export class GlyphEngine {
     return { charge, thrown: false };
   }
 
-  /**
-   * Offset of one character from the centre of the globe: an even spiral over a sphere,
-   * tipped a little towards the viewer and stretched along its direction of travel.
-   */
   private globePoint(i: number, stretch: number, ux: number, uy: number): void {
     const lat = 1 - (2 * (i + 0.5)) / this.p.count;
     const ring = Math.sqrt(1 - lat * lat);
@@ -469,7 +437,6 @@ export class GlyphEngine {
     this.oz = sz * 0.94 + lat * 0.34;
   }
 
-  /** The globe in flight, and the moment it stops being one. */
   private updateThrow(dt: number, t: number): void {
     const p = this.p;
     this.ballVY += THROW.gravity * dt;
@@ -497,8 +464,6 @@ export class GlyphEngine {
       const front = (this.oz + 1) / 2;
       p.alpha[i] += (0.14 + 0.86 * front - p.alpha[i]) * Math.min(1, dt * 10);
 
-      // The globe is never told it hit anything. Each character meets the edge at its own
-      // moment while the rest keep coming, which is what flattens it against the glass.
       const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
       if (p.x[i] <= 0) this.strike(i, LEFT, speed, floor);
       else if (p.x[i] >= this.w) this.strike(i, RIGHT, speed, floor);
@@ -520,7 +485,6 @@ export class GlyphEngine {
     }
   }
 
-  /** One character meets an edge. */
   private strike(i: number, edge: number, speed: number, floor: number): void {
     const p = this.p;
     const power = speed / THROW.maxSpeed;
@@ -530,17 +494,14 @@ export class GlyphEngine {
     }
 
     const side = edge === LEFT || edge === RIGHT;
-    // Distance from the centre of the splat, along the surface.
     const off = side ? p.y[i] - this.ballY : p.x[i] - this.ballX;
     const scatter = (Math.random() + Math.random() + Math.random() - 1.5) * speed;
-    // Uneven on purpose. An even spread leaves a splat with straight sides.
     const run = off * (4 + 7 * power) * (0.25 + Math.random() * 1.5) + scatter * 0.4;
 
     if (edge !== LOOSE && Math.random() < THROW.stick) {
       p.hit[i] = edge;
       p.vx[i] = side ? 0 : run;
       p.vy[i] = side ? run : 0;
-      // Thick in the middle, thin at the rim, with fingers, like anything wet.
       const rim = Math.exp(-Math.pow(off / (this.radius * 0.9), 2));
       const finger = 0.35 + 0.65 * Math.abs(Math.sin(off * 0.045 + this.spin));
       p.u[i] =
@@ -555,12 +516,11 @@ export class GlyphEngine {
     const back = speed * (0.06 + 0.5 * Math.pow(Math.random(), 1.6));
     p.vx[i] = edge === LEFT ? back : edge === RIGHT ? -back : run;
     p.vy[i] = side ? run * 0.8 - 120 : edge === TOP ? back : -back * 1.15 - 140;
-    // Clear of the ground, or the fall would treat it as already landed.
+    // Just above the floor, or fall() treats it as landed.
     if (edge === LOOSE) p.y[i] = floor - 2;
     p.vrot[i] = (Math.random() - 0.5) * 22;
   }
 
-  /** Stuck characters slide, then let go one by one. Loose ones simply fall. */
   private splatStep(i: number, dt: number): void {
     const p = this.p;
     const edge = p.hit[i];
@@ -577,7 +537,6 @@ export class GlyphEngine {
       p.x[i] += p.vx[i] * dt;
       p.y[i] += (p.u[i] - p.y[i]) * seat;
     } else {
-      // Heavier drips run faster, so the splat pulls into streaks.
       const drip = 14 + 240 * p.seed[i] * p.seed[i] * p.seed[i];
       p.vy[i] += (drip - p.vy[i]) * grip;
       p.y[i] += p.vy[i] * dt;
@@ -602,7 +561,6 @@ export class GlyphEngine {
       const shake = this.charge * this.charge * 3.2;
       this.radius = Math.min(HOLD.radius, this.w * 0.31) * (1.04 - this.charge * 0.2);
 
-      // The globe is pulled by the hand, not pinned to it.
       const { k: pullK, c: pullC } = THROW.drag;
       this.ballVX += ((this.holdX - this.ballX) * pullK - this.ballVX * pullC) * dt;
       this.ballVY += ((this.holdY - this.ballY) * pullK - this.ballVY * pullC) * dt;
@@ -613,6 +571,7 @@ export class GlyphEngine {
       this.spin += this.ballVX * dt * 0.003;
       const speed = Math.hypot(this.ballVX, this.ballVY) || 1;
       const stretch = Math.min(THROW.stretch, speed / 4200);
+      const untwist = Math.pow(0.02, dt);
 
       for (let i = 0; i < p.count; i++) {
         this.globePoint(i, stretch, this.ballVX / speed, this.ballVY / speed);
@@ -624,7 +583,6 @@ export class GlyphEngine {
         k = k * k * (3 - 2 * k);
 
         const front = (this.oz + 1) / 2;
-        // Carried along with the globe, so it moves as one body instead of smearing.
         p.x[i] += stepX * k;
         p.y[i] += stepY * k;
         p.tx[i] =
@@ -633,7 +591,7 @@ export class GlyphEngine {
           p.hy[i] + (this.ballY + this.oy - p.hy[i]) * k + (Math.random() - 0.5) * shake;
         p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
         p.scale[i] += (0.3 + k * (front - 0.35) * 0.2 - p.scale[i]) * Math.min(1, dt * 8);
-        p.rot[i] *= Math.pow(0.02, dt);
+        p.rot[i] *= untwist;
       }
       this.integrate(dt, spring.k, spring.c);
       this.easeAlpha(dt, 10);
@@ -664,7 +622,7 @@ export class GlyphEngine {
       return;
     }
 
-    // Rebuild from left to right, each character leaving the ground in its turn.
+    const untwist = Math.pow(0.004, dt);
     for (let i = 0; i < p.count; i++) {
       const wait = (p.hx[i] / this.w) * HOLD.returnSweep + p.seed[i] * 0.14;
       if (t < wait) {
@@ -677,7 +635,7 @@ export class GlyphEngine {
       p.vy[i] += ay * dt;
       p.x[i] += p.vx[i] * dt;
       p.y[i] += p.vy[i] * dt;
-      p.rot[i] *= Math.pow(0.004, dt);
+      p.rot[i] *= untwist;
       p.alpha[i] += (1 - p.alpha[i]) * Math.min(1, dt * 8);
       p.scale[i] += (0.33 - p.scale[i]) * Math.min(1, dt * 6);
     }
@@ -697,7 +655,6 @@ export class GlyphEngine {
     const p = this.p;
     const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
 
-    // The far side of the globe was dim. Loose, every character counts.
     p.alpha[i] += (0.5 + p.seed[i] * 0.5 - p.alpha[i]) * Math.min(1, dt * 9);
     p.vy[i] += HOLD.gravity * dt;
     p.x[i] += p.vx[i] * dt;
@@ -722,7 +679,6 @@ export class GlyphEngine {
     if (this.mode === "intro") this.updateIntro(dt);
     else if (this.mode === "hero" || this.heroActive) this.updateHero(dt);
     else if (this.p.count === 0) {
-      // Nothing left to draw. Hide the full-screen layer and sleep until the next hover.
       this.ctx.clearRect(0, 0, this.w, this.h);
       this.canvas.style.visibility = "hidden";
       this.loop.sleep();
@@ -772,7 +728,8 @@ export class GlyphEngine {
       case "wordmark": {
         this.integrate(dt, SPRINGS.wordmark.k, SPRINGS.wordmark.c);
         this.easeAlpha(dt, 6);
-        for (let i = 0; i < p.count; i++) p.rot[i] *= Math.pow(0.001, dt);
+        const untwist = Math.pow(0.001, dt);
+        for (let i = 0; i < p.count; i++) p.rot[i] *= untwist;
         if (t >= PHASES.wordmark) this.enterPhase("reveal");
         break;
       }
@@ -800,6 +757,7 @@ export class GlyphEngine {
     const p = this.p;
     const r = HERO.radius;
     const r2 = r * r;
+    const untwist = Math.pow(0.02, dt);
     const rippleT =
       this.rippleAt >= 0 ? (this.clock - this.rippleAt) / 1000 : -1;
 
@@ -842,7 +800,7 @@ export class GlyphEngine {
 
       p.tx[i] = tx;
       p.ty[i] = ty;
-      p.rot[i] *= Math.pow(0.02, dt);
+      p.rot[i] *= untwist;
     }
 
     this.integrate(dt, SPRINGS.hero.k, SPRINGS.hero.c);

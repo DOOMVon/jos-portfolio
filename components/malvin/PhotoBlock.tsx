@@ -1,8 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef } from "react";
 import { PixelBehaviour } from "@/lib/glyph/behaviours/pixel";
 import { GlyphSurface } from "@/lib/glyph/surface";
+import { paper } from "@/lib/theme";
+import portrait from "@/public/portrait.jpg";
 
 export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,11 +20,7 @@ export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
     const img = imgRef.current;
     if (!canvas || !img) return;
 
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
-
-    const surface = new GlyphSurface(canvas, { capacity: 1, color: fg });
+    const surface = new GlyphSurface(canvas, { capacity: 1, color: paper() });
     const pixel = new PixelBehaviour();
 
     const attach = () => pixel.setImage(img);
@@ -80,13 +79,12 @@ export function PhotoBlock({ reducedMotion }: { reducedMotion: boolean }) {
         releaseRef.current = window.setTimeout(leave, 2400);
       }}
     >
-      <img
+      <Image
         ref={imgRef}
-        src="/portrait.jpg"
+        src={portrait}
         alt="Malvin Jonathan"
         className="block__photo"
-        width={900}
-        height={900}
+        sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 30vw"
         draggable={false}
       />
       <canvas ref={canvasRef} className="block__canvas" aria-hidden="true" />

@@ -9,12 +9,13 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 ## Highlights
 
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
-- **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel, blog book and contact headline share the same atlas, particle buffer, integrator and renderer.
+- **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel and contact headline share the same atlas, particle buffer, integrator and renderer.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
+- **Light first load.** The landing downloads one image (about 10 KB). Works screenshots arrive as the carousel comes near, as AVIF, and are cached permanently.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro.
 
 ## How the engine works
@@ -43,7 +44,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | `wave` | About cards |
 | `assemble` | About overlay |
 | `pixel` | Portrait |
-| `trail` | Works carousel and blog book |
+| `trail` | Works carousel |
 | `updraft` | Contact headline |
 
 ## Decisions and trade-offs
@@ -57,7 +58,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
 - **Depth by brightness, not transparency.** Overlapping tiles in Works stay opaque and darken, so none shows through another.
 - **Frame rate before detail.** The landscape draws at about 30 fps and widens its columns on slower devices instead of dropping frames.
-- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes.
+- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes. A project image goes in `public/works/` and is imported at the top of `lib/works/content.ts`, so a missing file fails the build instead of the page.
 
 ## Run locally
 
@@ -77,6 +78,7 @@ app/          Layout, metadata, global styles
 components/   One folder per section
 lib/glyph/    Particle engine, behaviours and targets
 lib/*/        Section content and data
+lib/*.ts      Cached design tokens, media queries, fonts, text scramble
 public/       Images
 ```
 

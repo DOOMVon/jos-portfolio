@@ -3,26 +3,19 @@ import { MAX_DPR } from "./config";
 import { createParticles, type ParticleBuffer } from "./particles";
 import { drawParticles } from "./renderer";
 import { subscribe } from "./ticker";
-
-/*
-  Both sit on the same primitives -- atlas, particle buffer, integrator,
-  renderer, ticker -- so the material is literally the same, not merely similar.
-*/
+import { mono } from "../theme";
 
 export interface GlyphBehaviour {
   layout?(surface: GlyphSurface): void;
   update(surface: GlyphSurface, dt: number, now: number): void;
   isActive(surface: GlyphSurface): boolean;
   prePaint?(surface: GlyphSurface): void;
-  /** Optional custom painting after the particles are blitted. */
   paint?(surface: GlyphSurface): void;
 }
 
 export interface SurfaceOptions {
   capacity: number;
-  /** Ink colour for the atlas, e.g. */
   color: string;
-  fontVar?: string;
 }
 
 export class GlyphSurface {
@@ -56,14 +49,8 @@ export class GlyphSurface {
   }
 
   mount(): void {
-    const fontVar = this.options.fontVar ?? "--font-utility";
-    const stack =
-      getComputedStyle(document.documentElement)
-        .getPropertyValue(fontVar)
-        .trim() || "monospace";
-
     this.measure();
-    this.atlas = getAtlas(stack, this.options.color, this.dpr);
+    this.atlas = getAtlas(mono(), this.options.color, this.dpr);
 
     this.observer = new ResizeObserver(() => {
       this.measure();
@@ -94,7 +81,6 @@ export class GlyphSurface {
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
-    // An empty canvas is still a layer the compositor carries every frame.
     this.canvas.style.visibility = "hidden";
   }
 

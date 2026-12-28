@@ -13,11 +13,7 @@ body {
   height: 100%;
 }
 
-/*
-  Body only. While html keeps its default, the browser applies body's overflow to the
-  whole viewport. Set it on html too and body becomes its own one-screen box, so any
-  `overflow: hidden` scroll lock collapses the page and throws the reader to the top.
-*/
+/* Body only. On html as well, any scroll lock would jump the page to the top. */
 body {
   overflow-x: clip;
 }
@@ -78,10 +74,6 @@ body[data-intro="running"] {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  /*
-    The top padding absorbs exactly the space it used to take -- its own height plus the offset it
-    sits at -- which leaves the hero at the identical position it had when the bar was in flow.
-  */
   grid-template-rows: 1fr;
   padding: calc(var(--nav-top) + var(--nav-h)) var(--margin) calc(var(--grid) * 4);
 }
@@ -119,10 +111,6 @@ body[data-intro="running"] {
   opacity: calc(1 - var(--nav-decode));
 }
 
-/*
-  Away from the landing the bar rebuilds on top of section headings. This scrim clears
-  them first. The stops follow an ease curve, so there is no visible edge where it ends.
-*/
 .nav::before {
   content: "";
   position: absolute;
@@ -154,10 +142,6 @@ body[data-intro="running"] {
   pointer-events: none;
 }
 
-/*
-  The bar keeps its box and its hit areas at every value,
-  so the navigation is never somewhere the user has to hunt for.
-*/
 .nav__item {
   opacity: calc(1 - var(--nav-decode));
   font-family: var(--font-utility);
@@ -169,12 +153,10 @@ body[data-intro="running"] {
   text-decoration: none;
   background: none;
   border: 0;
-  /* A 44px target that takes no extra room in the bar. */
   padding: 14px 0;
   margin: -14px 0;
   cursor: pointer;
-  white-space: pre; /* preserve advance width while scrambling */
-  transition: color var(--dur-fast) linear;
+  white-space: pre;  transition: color var(--dur-fast) linear;
 }
 
 .nav__item[aria-current] {
@@ -197,7 +179,6 @@ body[data-intro="running"] {
   padding-bottom: 14svh;
 }
 
-/* Behind the quote and part of the landing, so it scrolls away with it. */
 .horizon {
   position: absolute;
   inset: 0;
@@ -209,7 +190,6 @@ body[data-intro="running"] {
 .hero {
   position: relative;
   z-index: 1;
-  /* A long press must gather the quote, not select it or open a menu. */
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -221,10 +201,6 @@ body[data-intro="running"] {
   cursor: grabbing;
 }
 
-/*
-  The floating instruction. A strip of paper, like the notebook and the ID card, because
-  paper on ink is the loudest thing the palette can say without a new colour.
-*/
 .tip {
   position: absolute;
   top: 0;
@@ -234,7 +210,6 @@ body[data-intro="running"] {
   padding: 0;
   border: 0;
   background: none;
-  /* Never in the way: a press on it lands on the quote beneath. */
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--dur-fast) linear;
@@ -250,7 +225,6 @@ body[data-intro="running"] {
   padding: calc(var(--grid) * 1.25) calc(var(--grid) * 1.75);
   background: var(--fg);
   color: var(--bg);
-  /* An ink edge keeps it apart from the quote, which is the same white. */
   box-shadow: 0 0 0 5px var(--bg), var(--shadow-card);
   font-family: var(--font-utility);
   font-size: var(--step-0);
@@ -284,7 +258,6 @@ body[data-intro="running"] {
   display: block;
 }
 
-/* Hung in the margin, so the letters keep the left edge and the mark sits outside it. */
 .hero__mark {
   position: absolute;
   top: 0;
@@ -299,10 +272,7 @@ body[data-intro="running"] {
 
 .hero__line {
   display: block;
-  /*
-    Never wrap. The glyph engine rasterises each line as a single run to build its
-    mask, so a browser-inserted line break would put the particles somewhere the real type is not.
-  */
+  /* Must not wrap. The engine samples each line as a single run. */
   white-space: nowrap;
   transition: opacity 120ms linear;
 }
@@ -371,7 +341,6 @@ body[data-intro="running"] {
     padding-bottom: 8svh;
   }
 
-  /* Narrow screens get six authored lines instead of three. */
   .hero__set--wide {
     display: none;
   }
@@ -453,10 +422,6 @@ body[data-intro="running"] {
   color: var(--fg-metadata);
 }
 
-/*
-  The previous rule mixed an `auto` column with a photo sized by aspect-ratio and height:100%, which
-  is circular -- the column asked for intrinsic width, that width depended on the row height, and...
-*/
 .malvin__grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -622,7 +587,6 @@ body[data-intro="running"] {
   transition: transform 620ms var(--ease-out);
 }
 
-/* One wrapper fades, not each line, so the text arrives as a single layer. */
 .overlay__content {
   opacity: 0;
   transition: opacity var(--dur-base) var(--ease-out);
@@ -634,7 +598,6 @@ body[data-intro="running"] {
 
 .overlay__head {
   position: sticky;
-  /* Sticky offsets start inside the panel's padding, so step back out of it. */
   top: calc(var(--overlay-pad) * -1);
   z-index: 1;
   display: flex;
@@ -900,7 +863,6 @@ body[data-intro="running"] {
   margin: 0;
   background: var(--bg);
   border: var(--hairline-w) solid var(--fg);
-  /* Only the selected tile is framed: one outline per screen, not seven. */
   outline: var(--hairline-w) solid transparent;
   outline-offset: var(--frame-gap);
   box-shadow: var(--shadow-tile);
@@ -944,7 +906,6 @@ body[data-intro="running"] {
   color: var(--fg-metadata);
 }
 
-/* The panel already names the item and its category. */
 .works__stage[data-detail="true"] .tile .tile__caption {
   opacity: 0;
 }
@@ -957,7 +918,6 @@ body[data-intro="running"] {
   transform: translateY(-50%);
   z-index: 3;
   opacity: 0;
-  /* Hidden, not just transparent, so its links leave the tab order too. */
   visibility: hidden;
   pointer-events: none;
   transition: opacity 420ms var(--ease-out), visibility 0s linear 420ms;
@@ -1013,11 +973,10 @@ body[data-intro="running"] {
 .work-detail__facts dd {
   font-size: var(--step-0);
   color: var(--fg);
-  /* Geist Mono slashes its zero already; in Geist Sans it is ss09. */
+  /* Slashed zero. */
   font-feature-settings: "ss09", "tnum";
 }
 
-/* One line. The gap and separate underlines keep two links from running together. */
 .work-detail__links {
   list-style: none;
   margin: 0;
@@ -1049,10 +1008,6 @@ body[data-intro="running"] {
   background: currentColor;
 }
 
-/*
-  Hover fills stick out past the text on both sides. The label stays on its
-  alignment edge and the highlight breathes around it.
-*/
 .work-detail__link::before,
 .overlay__close::before,
 .social__link::before {
@@ -1105,7 +1060,6 @@ body[data-intro="running"] {
   }
 }
 
-/* Short phones only: the description goes before anything else does. */
 @media (max-width: 767px) and (max-height: 699px) {
   .work-detail__body {
     display: none;
@@ -1189,15 +1143,6 @@ body[data-intro="running"] {
   opacity: 0;
 }
 
-.blogs__glyphs {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
 .book {
   position: relative;
   transform-style: preserve-3d;
@@ -1232,18 +1177,12 @@ body[data-intro="running"] {
   border: var(--hairline-w) solid var(--fg);
   padding: var(--page-pad);
 
-  /*
-    One ruling unit governs the whole page. Every line box on the page is exactly this tall and
-    every vertical margin is a multiple of it, so text baselines land on the ruling at any viewport instead...
-  */
+  /* Line heights and margins are multiples of --rule, so text sits on the lines. */
   --rule: clamp(22px, 2.5svh, 28px);
   --body-size: clamp(0.875rem, 1.6svh, 1rem);
 }
 
-/*
-  The rules are drawn at the text baseline, not at the bottom of the line box. For a line box of
-  height R and font size F the baseline sits at R/2 + 0.375F from the top, which is the phase offset...
-*/
+/* Offset to the text baseline. */
 .bpage__rules {
   position: absolute;
   left: 0;
@@ -1265,12 +1204,6 @@ body[data-intro="running"] {
   border-right: none;
 }
 
-.page--empty {
-  background: var(--fg);
-  border: var(--hairline-w) solid var(--fg);
-  opacity: 0.92;
-}
-
 .bpage__content {
   position: relative;
   z-index: 1;
@@ -1284,7 +1217,6 @@ body[data-intro="running"] {
   font-size: clamp(1.1rem, 2.4svh, 1.7rem);
   font-weight: 500;
   letter-spacing: -0.02em;
-  /* Two ruling units, so the next baseline is still on the grid. */
   line-height: calc(var(--rule) * 2);
 }
 
@@ -1306,7 +1238,6 @@ body[data-intro="running"] {
   font-size: clamp(1.05rem, 2.1svh, 1.4rem);
   font-weight: 500;
   letter-spacing: -0.02em;
-  /* Two ruling units on one line; a wrapped title adds one more, not two. */
   line-height: var(--rule);
   padding-block: calc(var(--rule) * 0.5);
   text-wrap: balance;
@@ -1332,7 +1263,6 @@ body[data-intro="running"] {
 .bpage__rule {
   border: 0;
   border-top: var(--hairline-w) solid var(--ink-rule);
-  /* Occupies exactly one ruling unit so nothing after it drifts. */
   height: var(--rule);
   margin: 0;
 }
@@ -1455,7 +1385,6 @@ body[data-intro="running"] {
   white-space: nowrap;
 }
 
-/* A finger scrolls; only a mouse or pen draws. */
 @media (hover: none) {
   .bpage__ink {
     pointer-events: none;
@@ -1465,10 +1394,6 @@ body[data-intro="running"] {
   }
 }
 
-/*
-  One page at a time. Below this width a spread is too narrow for the text, so the book
-  becomes a notepad: every page is a right-hand page and turns off to the left.
-*/
 @media (max-width: 1023px) {
   .blogs__stage {
     padding-top: calc(var(--nav-top) + 68px);
@@ -1495,7 +1420,6 @@ body[data-intro="running"] {
     grid-template-rows: minmax(0, 1fr);
     padding-bottom: calc(var(--grid) * 1.5);
   }
-  /* Safety net for very short screens: the page scrolls rather than cutting text off. */
   .bpage__content {
     overflow-y: auto;
     scrollbar-width: thin;

@@ -1,11 +1,6 @@
 import { smoothFalloff } from "../integrator";
 import type { GlyphBehaviour, GlyphSurface } from "../surface";
-
-/*
-  The one place on the site with colour. Drawn with fillText rather than from
-  the shared atlas: the atlas is single-ink by design, and tinting per cell
-  would mean one atlas per palette entry.
-*/
+import { mono } from "../../theme";
 
 const DB16: Array<[number, number, number]> = [
   [20, 12, 28],
@@ -30,12 +25,17 @@ const RAMP = ".:;+*oO#@";
 
 const CELL = 12;
 const RADIUS = 124;
+const SAMPLE = 128;
+
+const css = (c: [number, number, number], k: number) =>
+  `rgb(${c.map((v) => Math.min(255, (v * k) | 0)).join(",")})`;
+const FILLS = DB16.map((c) => css(c, 1));
+const MARKS = DB16.flatMap((c) => [css(c, 1.42), css(c, 0.68)]);
 
 export class PixelBehaviour implements GlyphBehaviour {
-  private image: HTMLImageElement | null = null;
-  private data: ImageData | null = null;
-  private sampleW = 0;
-  private sampleH = 0;
+  private data: Uint8ClampedArray | null = null;
+  private readonly inks = new Uint8Array(SAMPLE * SAMPLE);
+  private readonly ramps = new Uint8Array(SAMPLE * SAMPLE);
 
   private gain = 0;
   private wanted = 0;
@@ -44,8 +44,15 @@ export class PixelBehaviour implements GlyphBehaviour {
   private cy = 0;
 
   setImage(img: HTMLImageElement): void {
-    this.image = img;
-    this.buildSample();
+    if (!img.complete || img.naturalWidth === 0) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = SAMPLE;
+    canvas.height = SAMPLE;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, SAMPLE, SAMPLE);
+    this.data = ctx.getImageData(0, 0, SAMPLE, SAMPLE).data;
+    this.inks.fill(0);
   }
 
   enter(): void {
@@ -60,30 +67,13 @@ export class PixelBehaviour implements GlyphBehaviour {
     return this.gain > 0.004 || this.wanted > 0;
   }
 
-  layout(): void {
-    this.buildSample();
-  }
-
-  /*
-    Reading a small ImageData beats sampling the full-resolution bitmap every frame,
-    and the cell grid is the only resolution this effect can actually show.
-  */
-  private buildSample(): void {
-    const img = this.image;
-    if (!img || !img.complete || img.naturalWidth === 0) return;
-
-    const w = 128;
-    const h = 128;
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-
-    ctx.drawImage(img, 0, 0, w, h);
-    this.data = ctx.getImageData(0, 0, w, h);
-    this.sampleW = w;
-    this.sampleH = h;
+  private classify(at: number, data: Uint8ClampedArray): void {
+    const r = data[at * 4];
+    const g = data[at * 4 + 1];
+    const b = data[at * 4 + 2];
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    this.ramps[at] = Math.min(RAMP.length - 1, (lum * RAMP.length) | 0);
+    this.inks[at] = 1 + nearest(r, g, b) * 2 + (lum > 0.5 ? 1 : 0);
   }
 
   update(s: GlyphSurface, dt: number): void {
@@ -107,11 +97,7 @@ export class PixelBehaviour implements GlyphBehaviour {
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 ${CELL * 1.32}px ${
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--font-utility")
-        .trim() || "monospace"
-    }`;
+    ctx.font = `600 ${CELL * 1.32}px ${mono()}`;
 
     const minX = Math.max(0, Math.floor((this.cx - radius) / CELL));
     const maxX = Math.min(Math.ceil(s.w / CELL), Math.ceil((this.cx + radius) / CELL));
@@ -126,28 +112,21 @@ export class PixelBehaviour implements GlyphBehaviour {
         const falloff = smoothFalloff(Math.hypot(x - this.cx, y - this.cy), radius);
         if (falloff <= 0.02) continue;
 
-        const sx = Math.min(this.sampleW - 1, ((x / s.w) * this.sampleW) | 0);
-        const sy = Math.min(this.sampleH - 1, ((y / s.h) * this.sampleH) | 0);
-        const idx = (sy * this.sampleW + sx) * 4;
-
-        const r = data.data[idx];
-        const g = data.data[idx + 1];
-        const b = data.data[idx + 2];
-
-        const [pr, pg, pb] = nearest(r, g, b);
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        const glyph = RAMP[Math.min(RAMP.length - 1, (lum * RAMP.length) | 0)];
+        const sx = Math.min(SAMPLE - 1, ((x / s.w) * SAMPLE) | 0);
+        const sy = Math.min(SAMPLE - 1, ((y / s.h) * SAMPLE) | 0);
+        const at = sy * SAMPLE + sx;
+        if (this.inks[at] === 0) this.classify(at, data);
+        const tone = this.inks[at] - 1;
 
         const a = falloff * this.gain;
 
         ctx.globalAlpha = a;
-        ctx.fillStyle = `rgb(${pr},${pg},${pb})`;
+        ctx.fillStyle = FILLS[tone >> 1];
         ctx.fillRect(gx * CELL, gy * CELL, CELL + 0.5, CELL + 0.5);
 
-        const k = lum > 0.5 ? 0.68 : 1.42;
         ctx.globalAlpha = a * 0.55;
-        ctx.fillStyle = `rgb(${clamp8(pr * k)},${clamp8(pg * k)},${clamp8(pb * k)})`;
-        ctx.fillText(glyph, x, y);
+        ctx.fillStyle = MARKS[tone];
+        ctx.fillText(RAMP[this.ramps[at]], x, y);
       }
     }
 
@@ -156,26 +135,19 @@ export class PixelBehaviour implements GlyphBehaviour {
   }
 }
 
-function clamp8(v: number): number {
-  return v < 0 ? 0 : v > 255 ? 255 : v | 0;
-}
-
-/** Chroma as plain max-min. */
 function chroma(r: number, g: number, b: number): number {
   return Math.max(r, g, b) - Math.min(r, g, b);
 }
 
-/*
-  Straight RGB distance is wrong here because DB16 has no neutral light grey: a plain
-  grey backdrop lands on the palette's tan and the whole background turns warm. Penalising chroma mismatch pushes...
-*/
+// The palette has no light grey, so plain RGB distance turns grey backgrounds tan.
 const CHROMA_WEIGHT = 3;
 
-function nearest(r: number, g: number, b: number): [number, number, number] {
+function nearest(r: number, g: number, b: number): number {
   const sc = chroma(r, g, b);
-  let best = DB16[0];
+  let best = 0;
   let bestD = Infinity;
-  for (const c of DB16) {
+  for (let i = 0; i < DB16.length; i++) {
+    const c = DB16[i];
     const dr = r - c[0];
     const dg = g - c[1];
     const db = b - c[2];
@@ -183,7 +155,7 @@ function nearest(r: number, g: number, b: number): [number, number, number] {
     const d = dr * dr + dg * dg + db * db + CHROMA_WEIGHT * dc * dc;
     if (d < bestD) {
       bestD = d;
-      best = c;
+      best = i;
     }
   }
   return best;

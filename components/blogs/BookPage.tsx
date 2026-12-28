@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useScramble } from "@/lib/scramble";
 import type { Page } from "@/lib/blogs/content";
+import { ink } from "@/lib/theme";
 
-/*
-  Class prefix is `bpage`, deliberately not `page`: the landing viewport is already `.page`,
-  and a notebook rule declared later in the stylesheet silently repainted the whole landing page light.
-*/
+// Styled as .bpage. The landing already uses .page.
 
 export interface Stroke {
   points: number[];
@@ -35,6 +33,28 @@ function Scrambled({ text, className }: { text: string; className?: string }) {
   );
 }
 
+function drawStroke(
+  ctx: CanvasRenderingContext2D,
+  { points, erase, width }: Stroke,
+  from: number,
+  w: number,
+  h: number
+): void {
+  ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+  ctx.strokeStyle = ink();
+  ctx.lineWidth = Math.max(1, width * w);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(points[from] * w, points[from + 1] * h);
+  if (points.length === 2) ctx.lineTo(points[0] * w + 0.01, points[1] * h);
+  for (let i = from + 2; i < points.length; i += 2) {
+    ctx.lineTo(points[i] * w, points[i + 1] * h);
+  }
+  ctx.stroke();
+  ctx.globalCompositeOperation = "source-over";
+}
+
 export function BookPage({
   page,
   strokes,
@@ -54,17 +74,20 @@ export function BookPage({
   const boxRef = useRef<HTMLDivElement>(null);
   const active = useRef<Stroke | null>(null);
 
+  const size = useRef({ w: 0, h: 0 });
+
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
     const box = boxRef.current;
     if (!canvas || !box) return;
 
-    const rect = box.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
+    const { width, height } = box.getBoundingClientRect();
+    if (width < 1 || height < 1) return;
+    size.current = { w: width, h: height };
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.floor(rect.width * dpr);
-    const h = Math.floor(rect.height * dpr);
+    const w = Math.floor(width * dpr);
+    const h = Math.floor(height * dpr);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -73,35 +96,18 @@ export function BookPage({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
-
-    const ink =
-      getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
-      "#181816";
-
+    ctx.clearRect(0, 0, width, height);
     for (const stroke of strokes.get(page.id) ?? []) {
-      ctx.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = Math.max(1, stroke.width * rect.width);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (let i = 0; i < stroke.points.length; i += 2) {
-        const x = stroke.points[i] * rect.width;
-        const y = stroke.points[i + 1] * rect.height;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      if (stroke.points.length === 2) {
-        ctx.lineTo(
-          stroke.points[0] * rect.width + 0.01,
-          stroke.points[1] * rect.height
-        );
-      }
-      ctx.stroke();
+      drawStroke(ctx, stroke, 0, width, height);
     }
-    ctx.globalCompositeOperation = "source-over";
   }, [page.id, strokes]);
+
+  const extend = (stroke: Stroke) => {
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    const from = Math.max(0, stroke.points.length - 4);
+    drawStroke(ctx, stroke, from, size.current.w, size.current.h);
+  };
 
   useEffect(() => {
     redraw();
@@ -142,7 +148,7 @@ export function BookPage({
     strokes.set(page.id, list);
 
     onDrawStart();
-    redraw();
+    extend(stroke);
   };
 
   const move = (event: React.PointerEvent) => {
@@ -161,7 +167,7 @@ export function BookPage({
     if (dx * dx + dy * dy < 0.000004) return;
 
     stroke.points.push(at[0], at[1]);
-    redraw();
+    extend(stroke);
   };
 
   const up = (event: React.PointerEvent) => {

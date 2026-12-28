@@ -1,8 +1,3 @@
-/*
-  Grid sampling rather than random point picking is what makes the result read as typography built out
-  of characters. Picking N random points from the ink packs glyphs on top of each other and the word turns...
-*/
-
 export interface MaskSample {
   x: Float32Array;
   y: Float32Array;
@@ -11,7 +6,6 @@ export interface MaskSample {
 
 const ALPHA_THRESHOLD = 84;
 const CELL_ASPECT = 1.32;
-/** Enough to break the lattice, not enough to collide. */
 const JITTER = 0.9;
 
 let scratch: HTMLCanvasElement | null = null;
@@ -71,10 +65,6 @@ function harvestGrid(
   }
 }
 
-/*
-  getBoundingClientRect on the element returns its BORDER box, which is the wrong origin in two ways: it
-  includes padding (so an indented line reports a left edge to the left of where its text starts) and its...
-*/
 function inkRect(el: HTMLElement, cs: CSSStyleDeclaration): DOMRect | null {
   if (typeof document.createRange === "function") {
     const range = document.createRange();
@@ -97,7 +87,7 @@ function num(value: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** ctx.letterSpacing is Chromium-only. */
+/** For browsers without ctx.letterSpacing. */
 function fillTracked(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -124,7 +114,6 @@ function applyLetterSpacing(
   ctx: CanvasRenderingContext2D,
   value: string
 ): void {
-  // Chromium only. The fallback costs a little horizontal accuracy on the
   const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
   if ("letterSpacing" in c) c.letterSpacing = value;
 }
@@ -151,10 +140,7 @@ export function sampleElements(
   return fitToBudget((scale) => collectElements(els, scale), maxPoints);
 }
 
-/*
-  Rather than truncate the sample -- which starves whichever elements happen to come last,
-  and is how the mobile hero lost its bottom three lines -- coarsen the grid and resample.
-*/
+// Coarsen the grid instead of cutting the sample, which would lose the last lines.
 function fitToBudget(
   collect: (cellScale: number) => MaskSample,
   maxPoints?: number
@@ -195,7 +181,6 @@ function collectElements(els: HTMLElement[], cellScale: number): MaskSample {
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
-    // The Range height is the font's content area, so the baseline sits at
     const m = ctx.measureText(text);
     const fa = m.fontBoundingBoxAscent;
     const fd = m.fontBoundingBoxDescent;

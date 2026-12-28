@@ -110,7 +110,8 @@ export class TrailBehaviour implements GlyphBehaviour {
       }
     }
 
-    // Age, drift and fade. One pass, no allocation.
+    const drag = Math.pow(0.06, dt);
+    const fade = Math.pow(0.22, dt);
     let alive = 0;
     for (let i = 0; i < p.count; i++) {
       if (p.alpha[i] <= 0.004 && p.targetAlpha[i] <= 0) continue;
@@ -124,9 +125,9 @@ export class TrailBehaviour implements GlyphBehaviour {
 
       p.x[i] += p.vx[i] * dt;
       p.y[i] += p.vy[i] * dt;
-      p.vx[i] *= Math.pow(0.06, dt);
-      p.vy[i] *= Math.pow(0.06, dt);
-      p.targetAlpha[i] *= Math.pow(0.22, dt);
+      p.vx[i] *= drag;
+      p.vy[i] *= drag;
+      p.targetAlpha[i] *= fade;
       alive++;
     }
 

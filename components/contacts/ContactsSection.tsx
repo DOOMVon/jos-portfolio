@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { UpdraftBehaviour } from "@/lib/glyph/behaviours/updraft";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { ContactLanyard } from "./ContactLanyard";
 import { SocialLinks } from "./SocialLinks";
 import { AVAILABILITY } from "@/lib/contacts/content";
+import { useReducedMotion } from "@/lib/media";
+import { paper } from "@/lib/theme";
 
 export function ContactsSection() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -14,15 +16,7 @@ export function ContactsSection() {
   const surfaceRef = useRef<GlyphSurface | null>(null);
   const draftRef = useRef<UpdraftBehaviour | null>(null);
 
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -31,11 +25,7 @@ export function ContactsSection() {
     const headline = headlineRef.current;
     if (!canvas || !stage || !headline) return;
 
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
-
-    const surface = new GlyphSurface(canvas, { capacity: 1200, color: fg });
+    const surface = new GlyphSurface(canvas, { capacity: 1200, color: paper() });
     const draft = new UpdraftBehaviour();
 
     draft.source = () =>
@@ -50,14 +40,10 @@ export function ContactsSection() {
     surfaceRef.current = surface;
     draftRef.current = draft;
 
-    // headline moves rather than being resampled every frame.
-    const invalidate = () => draft.invalidate();
-    const observer = new ResizeObserver(invalidate);
+    const observer = new ResizeObserver(() => draft.invalidate());
     observer.observe(headline);
-    window.addEventListener("scroll", invalidate, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", invalidate);
       observer.disconnect();
       surface.destroy();
       surfaceRef.current = null;
@@ -95,7 +81,6 @@ export function ContactsSection() {
     d.rupture(performance.now());
     s.run();
 
-    let raf = 0;
     let idleFrames = 0;
     const follow = () => {
       headline.style.setProperty("--rupture", String(d.ruptureProgress));
@@ -104,10 +89,9 @@ export function ContactsSection() {
         headline.style.setProperty("--rupture", "0");
         return;
       }
-      raf = requestAnimationFrame(follow);
+      requestAnimationFrame(follow);
     };
-    raf = requestAnimationFrame(follow);
-    void raf;
+    requestAnimationFrame(follow);
   }, []);
 
   return (

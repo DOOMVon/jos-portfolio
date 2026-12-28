@@ -31,10 +31,6 @@ export const CHARSET = ".·:;-_=+*^~<>()[]{}/\\|itlfrJoscOSGPRTFLBM0#@%&";
 export const ATLAS_WEIGHTS = [300, 600] as const;
 export const ATLAS_FONT_PX = 26;
 
-/*
-  critically damped: the particle reaches its target in the shortest time that produces no overshoot.
-  Overshoot is what makes assembly animations look bouncy and cheap, so it is designed out rather than tuned...
-*/
 export const SPRINGS = {
   loading: { k: 90, c: 19 },
   field: { k: 60, c: 15.5 },
@@ -65,30 +61,22 @@ export const HERO = {
 
 export const SESSION_KEY = "jo:intro:v1";
 
-/** The landscape under the quote. Distances are fractions of the viewport height. */
 export const HORIZON = {
-  /** Picks the hills. Fixed, so every visitor opens on the same composed view. */
+  /** Change this for different hills. */
   seed: 10,
   rows: { desktop: 66, mobile: 56 },
-  /** Each row is this much further away than the last, so near ground stays dense. */
   rowRatio: { desktop: 1.035, mobile: 1.041 },
   farZ: 9.2,
   gap: { near: 15, far: 7.5 },
   relief: 0.34,
-  /** World width across the screen. Narrower on phones, or hills shrink to stripes. */
   span: { desktop: 3.4, mobile: 1.5 },
-  /** Rows per second. Slow enough to notice only after a moment. */
   drift: 0.85,
   strength: 1,
-  /** How much of the land survives behind the quote. */
   behindText: 0.16,
   riseTime: 2.4,
   idleAfter: 3,
-  /** The land moves slowly enough that half the frames look the same as all of them. */
   frame: 1 / 31,
-  /** It is soft texture, not type to read, so it does not need full retina density. */
   maxDpr: 1.5,
-  /** Slower devices get wider columns, up to this factor, rather than a lower frame rate. */
   maxCoarse: 2.2,
   reach: 170,
   touchLift: 0.1,
@@ -96,9 +84,8 @@ export const HORIZON = {
   shockLift: 0.13,
 } as const;
 
-/** Press and hold: the quote gathers into a globe, bursts, lands, and rebuilds. */
 export const HOLD = {
-  /** A press shorter than this is still a click, and still only ripples. */
+  /** Milliseconds. Anything shorter is a click. */
   delay: 170,
   chargeTime: 1500,
   minCharge: 0.14,
@@ -112,19 +99,15 @@ export const HOLD = {
   returnTime: 1.15,
 } as const;
 
-/** Flick while letting go and the globe flies until it hits an edge of the window. */
 export const THROW = {
-  /** Pointer speed, px/s, that counts as a throw rather than letting go. */
+  /** Pixels per second. Slower than this just lets go. */
   minFlick: 420,
-  /** Even a soft throw must reach a wall, and a wild one must stay visible. */
   minSpeed: 950,
   maxSpeed: 3400,
   gravity: 900,
-  /** The globe trails the hand like something with mass. Slightly underdamped. */
   drag: { k: 210, c: 20 },
-  /** How far speed can stretch it. */
   stretch: 0.42,
-  /** Share of characters that stick to the glass; the rest spray back. */
+  /** Share that clings to the edge, 0 to 1. */
   stick: 0.64,
   splatTime: 1.7,
 } as const;

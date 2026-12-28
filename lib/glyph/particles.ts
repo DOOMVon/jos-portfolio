@@ -1,7 +1,3 @@
-/*
-  One allocation for the life of the page. Nothing inside the animation loop
-  ever allocates, which is what keeps the GC out of the frame budget at 2400 particles.
-*/
 export interface ParticleBuffer {
   capacity: number;
   count: number;
@@ -23,7 +19,6 @@ export interface ParticleBuffer {
   alpha: Float32Array;
   targetAlpha: Float32Array;
 
-  /** Index into the glyph atlas. */
   glyph: Uint16Array;
   lastSwap: Float32Array;
   hit: Uint8Array;

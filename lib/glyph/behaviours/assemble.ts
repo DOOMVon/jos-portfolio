@@ -7,7 +7,6 @@ export type AssembleState = "idle" | "opening" | "open" | "closing";
 
 const OPEN_MS = 620;
 const CLOSE_MS = 520;
-/** Spring stiffness, critically damped at c = 2*sqrt(k). */
 const K = 150;
 const C = 24.5;
 

@@ -12,6 +12,7 @@ import { GlyphProvider } from "@/components/glyph/GlyphContext";
 import { GlyphEngine } from "@/lib/glyph/engine";
 import type { Horizon } from "@/lib/glyph/horizon";
 import { SESSION_KEY, type Phase } from "@/lib/glyph/config";
+import { prefersReducedMotion } from "@/lib/media";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -24,10 +25,7 @@ export function IntroSequence({
   landing,
   children,
 }: {
-  /*
-    Rendered outside .page because it is fixed and .page creates a stacking context at z-index 1
-    -- a fixed bar inside it would paint behind every section below, all of which sit at 3.
-  */
+  /** Kept outside .page, or it would sit behind the sections. */
   nav: React.ReactNode;
   landing: React.ReactNode;
   children?: React.ReactNode;
@@ -44,7 +42,7 @@ export function IntroSequence({
   const [phase, setPhase] = useState<Phase>("loading");
 
   useIsomorphicLayoutEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = prefersReducedMotion();
     const seen = window.sessionStorage.getItem(SESSION_KEY) === "1";
 
     if (seen) {
@@ -89,7 +87,6 @@ export function IntroSequence({
       floorAt: (seed) => horizonRef.current?.floor(seed) ?? window.innerHeight * 0.9,
       onPhase: (next) => {
         setPhase(next);
-        // landing on it, so the handoff has no seam.
         if (next === "reveal") setRevealed(true);
         if (next === "idle") {
           setStatus("done");
@@ -101,7 +98,7 @@ export function IntroSequence({
     engineRef.current = engine;
 
     let cancelled = false;
-    // Wait for the real faces. Building the atlas against a fallback font
+    // The atlas has to be drawn with the real fonts.
     const ready = document.fonts?.ready ?? Promise.resolve();
     ready.then(() => {
       if (cancelled) return;
@@ -146,13 +143,12 @@ export function IntroSequence({
         Skip to content
       </a>
 
-      {/* Same reveal gate as the landing, so the bar still fades up with it. */}
       <div className="nav-host" data-revealed={revealed} ref={navRef}>
         {nav}
       </div>
 
       <main>
-        <div className="page" data-revealed={revealed} ref={pageRef}>
+        <div className="page" id="top" data-revealed={revealed} ref={pageRef}>
           {landing}
         </div>
 

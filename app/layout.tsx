@@ -31,7 +31,6 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-/** Lets search engines tie the site to the person and their profiles. */
 const person = {
   "@context": "https://schema.org",
   "@type": "Person",

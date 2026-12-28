@@ -5,6 +5,7 @@ import { InfoBlock } from "./InfoBlock";
 import { InfoOverlay } from "./InfoOverlay";
 import { PhotoBlock } from "./PhotoBlock";
 import { ScrambleText } from "@/components/common/ScrambleText";
+import { useReducedMotion } from "@/lib/media";
 import { BLOCKS, type Block } from "@/lib/malvin/content";
 
 interface OpenState {
@@ -14,15 +15,7 @@ interface OpenState {
 
 export function MalvinSection() {
   const [open, setOpen] = useState<OpenState | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -35,7 +28,6 @@ export function MalvinSection() {
 
   return (
     <section className="malvin" id="malvin" aria-labelledby="malvin-heading">
-      {/* Each line decodes independently on hover. */}
       <header className="malvin__head">
         <ScrambleText as="p" className="malvin__greet" text="Hi, im" />
         <ScrambleText

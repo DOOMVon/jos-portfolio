@@ -1,7 +1,17 @@
-/**
- * Works data. The carousel, depth maths, selected state and detail panel all
- * read from here, so editing content never touches layout or interaction.
- */
+import type { StaticImageData } from "next/image";
+import threeC from "@/public/works/3C.png";
+import adrift from "@/public/works/Adrift.png";
+import eatBefore from "@/public/works/EatBefore.png";
+import gerex from "@/public/works/GEREX.png";
+import hmtc from "@/public/works/HMTC.png";
+import ilits from "@/public/works/ILITS.png";
+import pi2 from "@/public/works/PI2.png";
+import schematics from "@/public/works/SCHEMATICS.png";
+import sic from "@/public/works/SIC.png";
+import simaos from "@/public/works/SIMAos.png";
+import tanggap from "@/public/works/Tanggap.png";
+import tetunGo from "@/public/works/TetunGo.png";
+import usahain from "@/public/works/Usahain.png";
 
 export type WorkCategory =
   | "PROJECTS"
@@ -15,7 +25,7 @@ export type LinkKind = "PROTOTYPE" | "DOCUMENTATION" | "DOCUMENT";
 
 export interface WorkLink {
   kind: LinkKind;
-  /** Shown instead of `kind` when one item has two links of the same kind. */
+  /** Shown instead of `kind`. */
   label?: string;
   href: string;
 }
@@ -28,13 +38,8 @@ export interface WorkItem {
   category: WorkCategory;
   role: string;
   team: WorkTeam;
-  /**
-   * Zero, one or many. A single array rather than a `link` plus a `links`
-   * field: two fields for one job leaves the question of which wins when both
-   * are set, and the detail panel would have to answer it every render.
-   */
   links: WorkLink[];
-  image: string;
+  image: StaticImageData;
   imageAlt: string;
 }
 
@@ -54,7 +59,7 @@ export const WORKS: WorkItem[] = [
         href: "https://www.figma.com/proto/CYvDsKIQNG2kPcXTgUSsUN/Tanggap-Prototype?node-id=0-1&t=wWbkXamouw2GTLmT-1",
       },
     ],
-    image: "/works/Tanggap.png",
+    image: tanggap,
     imageAlt: "Tanggap app screens showing earthquake detection and area risk status",
   },
   {
@@ -72,7 +77,7 @@ export const WORKS: WorkItem[] = [
         href: "https://www.figma.com/proto/yN2seYYpnpjSAFqxCxAXSE/Usaha.in---tutorial-ngisi-skem?page-id=0%3A1&node-id=1-429&p=f&viewport=60%2C137%2C0.05&t=JcjZf8hTfZJoJiEW-1&scaling=scale-down&content-scaling=fixed&starting-point-node-id=1%3A429&show-proto-sidebar=1",
       },
     ],
-    image: "/works/Usahain.png",
+    image: usahain,
     imageAlt: "Usahain app screens showing sales tracking and business dashboard",
   },
   {
@@ -90,7 +95,7 @@ export const WORKS: WorkItem[] = [
         href: "https://www.figma.com/proto/r8206d2yLJ7psyqi0nSjLq/UI-UX-Design-24-7?node-id=406-474&t=pgqWQaYOwEk5Q4W4-1",
       },
     ],
-    image: "/works/EatBefore.png",
+    image: eatBefore,
     imageAlt: "EatBefore app screens showing a pantry list and food waste tracker",
   },
   {
@@ -114,7 +119,7 @@ export const WORKS: WorkItem[] = [
         href: "https://github.com/DOOMVon/Tetun-Backend",
       },
     ],
-    image: "/works/TetunGo.png",
+    image: tetunGo,
     imageAlt: "TetunGo app screens showing interactive Tetun language lessons",
   },
   {
@@ -133,7 +138,7 @@ export const WORKS: WorkItem[] = [
         href: "https://www.figma.com/slides/3VhwZrLML831oWLobHUxxY",
       },
     ],
-    image: "/works/SIMAos.png",
+    image: simaos,
     imageAlt: "SimaOS digital batch intelligence platform dashboard",
   },
   {
@@ -151,7 +156,7 @@ export const WORKS: WorkItem[] = [
         href: "https://github.com/Shabrinashsf/ADRIFT-backend",
       },
     ],
-    image: "/works/Adrift.png",
+    image: adrift,
     imageAlt: "ADRIFT project title card",
   },
   {
@@ -166,7 +171,7 @@ export const WORKS: WorkItem[] = [
     links: [
       { kind: "DOCUMENTATION", href: "https://www.instagram.com/hmtc_its/" },
     ],
-    image: "/works/HMTC.png",
+    image: hmtc,
     imageAlt: "HMTC external affairs publications and magazine layouts",
   },
   {
@@ -179,7 +184,7 @@ export const WORKS: WorkItem[] = [
     role: "Decoration Staff",
     team: "TEAM",
     links: [],
-    image: "/works/GEREX.png",
+    image: gerex,
     imageAlt: "Gerigi stage decoration design and the built result on site",
   },
   {
@@ -192,7 +197,7 @@ export const WORKS: WorkItem[] = [
     role: "Decoration Staff",
     team: "TEAM",
     links: [],
-    image: "/works/ILITS.png",
+    image: ilits,
     imageAlt: "Gate decoration construction drawings and final artwork",
   },
   {
@@ -205,7 +210,7 @@ export const WORKS: WorkItem[] = [
     role: "Vice Head of Finance Division",
     team: "TEAM",
     links: [],
-    image: "/works/3C.png",
+    image: threeC,
     imageAlt: "Catholic Community Cup committee jacket design, front and back",
   },
   {
@@ -218,7 +223,7 @@ export const WORKS: WorkItem[] = [
     role: "Participant",
     team: "SOLO",
     links: [],
-    image: "/works/SIC.png",
+    image: sic,
     imageAlt: "Social Innovation Challenge 2026 at Singapore Institute of Technology",
   },
   {
@@ -231,7 +236,7 @@ export const WORKS: WorkItem[] = [
     role: "Education Team",
     team: "TEAM",
     links: [],
-    image: "/works/PI2.png",
+    image: pi2,
     imageAlt: "Volunteers and schoolchildren in Nuca Molas, East Manggarai",
   },
   {
@@ -244,13 +249,7 @@ export const WORKS: WorkItem[] = [
     role: "Logic Expert Staff",
     team: "TEAM",
     links: [],
-    image: "/works/SCHEMATICS.png",
+    image: schematics,
     imageAlt: "SCHEMATICS NLC committee team",
   },
 ];
-
-export const LINK_LABEL: Record<LinkKind, string> = {
-  PROTOTYPE: "PROTOTYPE",
-  DOCUMENTATION: "DOCUMENTATION",
-  DOCUMENT: "DOCUMENT",
-};

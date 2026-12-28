@@ -5,29 +5,19 @@ import { createLoop } from "@/lib/glyph/ticker";
 import { useScramble } from "@/lib/scramble";
 
 export interface HoldTipHandle {
-  /** Trail this point. */
   follow: (x: number, y: number) => void;
-  /** Go back to resting under the quote. */
   home: () => void;
 }
 
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   text: string;
   shown: boolean;
-  /** The quote it rests under when there is no cursor to follow. */
   anchor: React.RefObject<HTMLElement | null>;
 }
 
 const OFFSET = { x: 22, y: 26 };
 const EDGE = 12;
 
-/**
- * The floating instruction.
- *
- * It rides beside the cursor, which is where a visitor is already looking, and rests
- * under the quote on touch screens. It is also the keyboard control for the same
- * gesture, so there is one instruction on the page and it is a real button.
- */
 export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
   { text, shown, anchor, ...rest },
   handle,
@@ -93,12 +83,10 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
     api.current = {
       follow: (px, py) => {
         const box = parent.getBoundingClientRect();
-        // Flip to the other side of the cursor rather than leave the window.
         const right = px + OFFSET.x + el.offsetWidth + EDGE < window.innerWidth;
         const below =
           py + OFFSET.y + el.offsetHeight + EDGE < window.innerHeight;
         const left = right ? px + OFFSET.x : px - OFFSET.x - el.offsetWidth;
-        // Narrow windows have room on neither side.
         const max = window.innerWidth - el.offsetWidth - EDGE;
         tx = Math.max(EDGE, Math.min(max, left)) - box.left;
         ty =

@@ -48,7 +48,7 @@ export function useScramble(text: string) {
   );
 
   const start = useCallback(() => {
-    if (stop.current) return; // already decoding
+    if (stop.current) return;
     startedAt.current = performance.now();
     stop.current = subscribe(tick);
   }, [tick]);

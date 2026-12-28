@@ -2,15 +2,9 @@ import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
 import { HORIZON } from "./config";
 import { BASE_SIZE } from "./renderer";
 import { createLoop } from "./ticker";
+import { mono, paper } from "../theme";
 
-/*
-  The landscape under the quote.
-
-  A heightfield seen in perspective, drawn as rows of characters from near to far. Each
-  column remembers the highest point drawn so far, so a hill hides what is behind it
-  without any depth sorting. It is made of the same atlas as the intro, on purpose: the
-  characters that built the wordmark look as if they settled here.
-*/
+/** Rows are drawn near to far. `ridge` keeps the highest point per column and hides what is behind it. */
 
 interface Shock {
   x: number;
@@ -28,7 +22,6 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Small seeded generator: same seed, same land. */
 function mulberry32(a: number): () => number {
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -39,10 +32,12 @@ function mulberry32(a: number): () => number {
 }
 
 export interface HorizonOptions {
-  /** Text the land must stay quiet behind. */
   getQuiet: () => HTMLElement[];
   reducedMotion: boolean;
 }
+
+/** Beyond this, e^-x is too small to see. */
+const NEGLIGIBLE = 14;
 
 export class Horizon {
   private ctx: CanvasRenderingContext2D;
@@ -106,7 +101,6 @@ export class Horizon {
     this.io.disconnect();
   }
 
-  /** Unfold from a flat line. Called as the intro hands over to the landing. */
   rise(): void {
     this.rising = true;
     if (this.opts.reducedMotion) this.risen = 1;
@@ -115,13 +109,13 @@ export class Horizon {
   }
 
   pointer(clientX: number, clientY: number): void {
+    if (!this.visible) return;
     const box = this.canvas.getBoundingClientRect();
     this.aimX = clientX - box.left;
     this.aimY = clientY - box.top;
     this.lastPointer = this.time;
   }
 
-  /** 0 is rest, 1 is a full charge: the land sinks towards whatever is being held. */
   gather(amount: number): void {
     this.pullTarget = clamp01(amount);
     this.top = this.canvas.getBoundingClientRect().top;
@@ -140,7 +134,6 @@ export class Horizon {
     if (this.shocks.length > 4) this.shocks.shift();
   }
 
-  /** Where falling characters come to rest, in viewport coordinates. Called per particle. */
   floor(seed: number): number {
     return (
       this.top + this.skyline + (this.h - this.skyline) * (0.16 + seed * 0.7)
@@ -168,12 +161,7 @@ export class Horizon {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ridge = new Float32Array(Math.ceil(this.w / BIN) + 2);
 
-    const root = getComputedStyle(document.documentElement);
-    this.atlas = getAtlas(
-      root.getPropertyValue("--font-utility").trim() || "monospace",
-      root.getPropertyValue("--fg").trim() || "#f5f5f0",
-      this.dpr,
-    );
+    this.atlas = getAtlas(mono(), paper(), this.dpr);
 
     const box = canvas.getBoundingClientRect();
     this.quiet = this.opts
@@ -191,7 +179,6 @@ export class Horizon {
         b: r.bottom - box.top,
       }));
 
-    // The skyline sits just under the quote, wherever this screen puts it.
     const under = this.quiet.reduce((max, q) => Math.max(max, q.b), 0);
     this.skyline = Math.min(
       this.h * 0.8,
@@ -221,7 +208,6 @@ export class Horizon {
     return p + (q - p) * fx + (r + (s - r) * fx - (p + (q - p) * fx)) * fy;
   }
 
-  /** Two octaves, folded, so hills have a crest instead of a dome. */
   private height(x: number, z: number): number {
     const broad = 1 - Math.abs(this.noise(x * 0.85, z * 0.62) * 2 - 1);
     const fine = this.noise(x * 2.7 + 31, z * 1.9 + 17);
@@ -243,7 +229,7 @@ export class Horizon {
     this.time += dt;
     this.sinceDraw += dt;
 
-    // Too slow for this device? Thin the land out until it is not.
+    // Slow device: draw fewer columns.
     this.pace += (dt - this.pace) * 0.12;
     if (
       this.pace > 1 / 38 &&
@@ -262,7 +248,6 @@ export class Horizon {
     this.pull += (this.pullTarget - this.pull) * Math.min(1, step * 5);
     this.shocks = this.shocks.filter((s) => this.time - s.at < 2.6);
 
-    // Left alone, one hill wanders by itself, so touch screens see the idea too.
     const idle = this.time - this.lastPointer > HORIZON.idleAfter;
     if (idle) {
       this.aimX = this.w * (0.5 + 0.36 * Math.sin(this.time * 0.21 + 0.9));
@@ -309,39 +294,38 @@ export class Horizon {
       const half = size / 2;
       const nudge = 0.14;
       const cols = Math.ceil(w / gap / 2) + 1;
-      // Rows arrive out of the distance and leave under the fold; neither end may pop.
       const far = smooth((rows - i - 1 + part) / 14);
-      // A plain up front, the range behind it. The other way round the hills hide the land.
       const relief = h * HORIZON.relief * (0.86 - 0.52 * near) * flat;
+
+      const spread = (HORIZON.span[screen] * Math.pow(z, 0.8)) / w;
+      const wz = id * 0.085;
+      const dy = (ground - handY) / (HORIZON.reach * 0.62);
 
       for (let c = -cols; c <= cols; c++) {
         const x = cx + c * gap;
         if (x < -gap || x > w + gap) continue;
 
-        // The land unfolds left to right, the way the intro's loading block fills.
         const grown = smooth(this.risen * 1.9 - (x / w) * 0.9);
         if (grown <= 0) continue;
 
-        const wx = ((x - cx) / w) * HORIZON.span[screen] * Math.pow(z, 0.8);
-        const wz = id * 0.085;
+        const wx = (x - cx) * spread;
         const hill = this.height(wx + 40, wz);
-        // The quote leaves the right side open, so that is where the range climbs.
         const side = (x - cx) / cx;
         const range =
-          side < 0 ? 0.4 + 0.5 * side * side : 0.4 + 1.05 * Math.pow(side, 1.5);
+          side < 0
+            ? 0.4 + 0.5 * side * side
+            : 0.4 + 1.05 * side * Math.sqrt(side);
         let lift = hill * relief * range;
-        // Lit from the left: slopes facing it are dense and bright, the far sides thin out.
-        const slope = (hill - this.height(wx + 40 - nudge, wz)) * 5.5;
-        let light =
-          0.13 + hill * 0.26 + Math.max(-0.16, Math.min(0.5, slope)) * 0.95;
+        let light = 0.13 + hill * 0.26;
 
         const dx = (x - this.handX) / HORIZON.reach;
-        const dy = (ground - handY) / (HORIZON.reach * 0.62);
-        const touch = Math.exp(-(dx * dx + dy * dy)) * this.hand;
-        lift += touch * h * HORIZON.touchLift * flat;
-        light += touch * 0.4;
+        const away = dx * dx + dy * dy;
+        if (away < NEGLIGIBLE) {
+          const touch = Math.exp(-away) * this.hand;
+          lift += touch * h * HORIZON.touchLift * flat;
+          light += touch * 0.4;
+        }
 
-        // While something is held, the ground under it is drawn down.
         if (this.pull > 0.01) {
           lift -= Math.exp(-dx * dx * 0.4) * this.pull * depth * 0.1;
           light += Math.exp(-dx * dx * 0.7) * this.pull * 0.22;
@@ -353,6 +337,7 @@ export class Horizon {
           const ey = (ground - s.y) * 2.4;
           const off =
             (Math.sqrt(ex * ex + ey * ey) - age * HORIZON.shockSpeed) / 95;
+          if (off * off > NEGLIGIBLE) continue;
           const wave = Math.exp(-off * off) * s.strength * Math.exp(-age * 0.9);
           lift += wave * h * HORIZON.shockLift;
           light += wave * 0.75;
@@ -360,7 +345,6 @@ export class Horizon {
 
         const y = ground - lift * grown;
 
-        // Hidden behind something nearer?
         const from = Math.max(0, Math.floor((x - gap / 2) / BIN));
         const to = Math.min(ridge.length - 1, Math.floor((x + gap / 2) / BIN));
         const mid = Math.min(
@@ -369,7 +353,8 @@ export class Horizon {
         );
         const top = ridge[mid];
         if (y > top - 2) continue;
-        // A long step up means this is the crest of a hill against what is behind it.
+        const slope = (hill - this.height(wx + 40 - nudge, wz)) * 5.5;
+        light += Math.max(-0.16, Math.min(0.5, slope)) * 0.95;
         if (i > 0) light += smooth((top - y - 7) / 22) * 0.26;
         for (let b = from; b <= to; b++) if (y < ridge[b]) ridge[b] = y;
 

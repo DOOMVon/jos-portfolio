@@ -36,7 +36,6 @@ export function ScrambleText({
 
   const enter = useCallback(
     (event: React.PointerEvent) => {
-      // No hover on touch: a tap-to-scramble would fight scrolling and read
       if (event.pointerType === "touch") return;
       start();
     },

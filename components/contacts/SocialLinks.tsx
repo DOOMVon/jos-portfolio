@@ -1,7 +1,7 @@
 "use client";
 
 import { useScramble } from "@/lib/scramble";
-import { SOCIALS, type SocialId } from "@/lib/contacts/content";
+import { SOCIALS, type Social, type SocialId } from "@/lib/contacts/content";
 
 function Icon({ id }: { id: SocialId }) {
   const common = {
@@ -50,8 +50,7 @@ function Icon({ id }: { id: SocialId }) {
   );
 }
 
-function SocialRow({ id }: { id: SocialId }) {
-  const social = SOCIALS.find((s) => s.id === id)!;
+function SocialRow({ social }: { social: Social }) {
   const { ref, start } = useScramble(social.handle);
   const external = !social.href.startsWith("mailto:");
 
@@ -66,7 +65,7 @@ function SocialRow({ id }: { id: SocialId }) {
         }}
       >
         <span className="social__icon">
-          <Icon id={id} />
+          <Icon id={social.id} />
         </span>
         <span className="social__name">{social.name}</span>
         <span className="social__handle" ref={ref as React.RefObject<HTMLSpanElement>}>
@@ -84,7 +83,7 @@ export function SocialLinks() {
   return (
     <ul className="socials">
       {SOCIALS.map((social) => (
-        <SocialRow key={social.id} id={social.id} />
+        <SocialRow key={social.id} social={social} />
       ))}
     </ul>
   );

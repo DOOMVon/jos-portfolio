@@ -1,9 +1,3 @@
-/**
- * Blog content. Presentation is entirely separate: the book, the page turn,
- * the drawing layer and the scroll model all read from this array, and pages
- * are paginated automatically.
- */
-
 export interface BlogPost {
   id: string;
   title: string;
@@ -94,10 +88,6 @@ export type Page =
   | { kind: "post"; id: string; post: BlogPost; index: number }
   | { kind: "blank"; id: string };
 
-/**
- * One post per page, an intro page first, padded to an even count so every
- * leaf has two sides and the last spread is never half empty.
- */
 export function paginate(posts: BlogPost[]): Page[] {
   const pages: Page[] = [{ kind: "intro", id: "intro" }];
   posts.forEach((post, i) => {

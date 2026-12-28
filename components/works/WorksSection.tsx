@@ -1,31 +1,24 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TrailBehaviour, type TrailSource } from "@/lib/glyph/behaviours/trail";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { createLoop } from "@/lib/glyph/ticker";
 import { ScrambleText } from "@/components/common/ScrambleText";
+import { useReducedMotion } from "@/lib/media";
+import { paper } from "@/lib/theme";
 import { WORKS } from "@/lib/works/content";
 import { WorkDetail } from "./WorkDetail";
 
 const IDLE_MS = 2500;
-/** Trackpads and touch emit a constant dribble of sub-pixel scroll events. */
 const MOVE_EPS = 6;
 
 const VISIBLE_DEPTH = 3.2;
 const DETAIL_DEPTH = 2.1;
-/** Outermost tiles dissolve over this much depth instead of switching off. */
 const EDGE_FADE = 0.7;
-/*
-  How hard the stack counterweights itself. The diagonal is anchored on the selected tile,
-  so at the first item every other tile trails one way and the composition is badly lopsided.
-*/
-/*
-  Normalised against the list's own length. Tuned as a raw multiple of the
-  index it scaled with the item count -- fine at six works, but at thirteen it
-  shoved the selected tile 277px off centre.
-*/
 const BALANCE = 0.55;
+const AHEAD = 5;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -42,7 +35,8 @@ export function WorksSection() {
 
   const [selected, setSelected] = useState(0);
   const [detail, setDetail] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [loaded, setLoaded] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   const raw = useRef(0);
   const render = useRef(0);
@@ -54,12 +48,20 @@ export function WorksSection() {
   const detailRef = useRef(false);
   const selectedRef = useRef(0);
 
+  // loading="lazy" alone fetches all of them on the landing.
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setLoaded((n) => Math.max(n, AHEAD));
+        io.disconnect();
+      },
+      { rootMargin: "50% 0px" }
+    );
+    io.observe(wrap);
+    return () => io.disconnect();
   }, []);
 
   const last = WORKS.length - 1;
@@ -78,11 +80,7 @@ export function WorksSection() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
-
-    const surface = new GlyphSurface(canvas, { capacity: 900, color: fg });
+    const surface = new GlyphSurface(canvas, { capacity: 900, color: paper() });
     const trail = new TrailBehaviour();
 
     trail.source = (): TrailSource | null => {
@@ -160,10 +158,6 @@ export function WorksSection() {
         setDetail(true);
       }
 
-      /*
-        Snapping the page's scroll position instead would fight the user's input and re-trigger the idle timer,
-        so only the rendering snaps -- scroll stays the source of truth and re-syncs the moment they move.
-      */
       const target = detailRef.current ? Math.round(raw.current) : raw.current;
       const prev = render.current;
       const k = reducedMotion ? 1 : Math.min(1, dt * 7);
@@ -175,6 +169,7 @@ export function WorksSection() {
       if (nearest !== selectedRef.current) {
         selectedRef.current = nearest;
         setSelected(nearest);
+        setLoaded((n) => Math.max(n, nearest + AHEAD));
       }
 
       const stage = stageRef.current;
@@ -185,17 +180,14 @@ export function WorksSection() {
       const stepX = Math.min(w * (narrow ? 0.15 : 0.185), 210);
       const tierY = Math.min(h * (narrow ? 0.035 : 0.055), 58);
 
-      // Horizontal counterweight only. The tiers are symmetric, so there is
       const mid = last / 2 || 1;
       const originX = ((index - mid) / mid) * BALANCE * stepX;
       const wantDepth = detailRef.current ? DETAIL_DEPTH : VISIBLE_DEPTH;
       depth.current += (wantDepth - depth.current) * k;
       const maxDepth = depth.current + EDGE_FADE;
 
-      // At rest nothing changes, so nothing is written.
       const frame = `${index.toFixed(4)}|${maxDepth.toFixed(3)}|${w}|${h}`;
       if (frame === painted.current) {
-        // Waiting for the detail timer still needs the clock; after that, nothing does.
         if (detailRef.current && Math.abs(target - index) < 0.001) loop.sleep();
         return;
       }
@@ -221,11 +213,6 @@ export function WorksSection() {
 
         node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
         node.style.zIndex = String(200 - Math.round(ad * 20));
-        /*
-          Depth is brightness, not transparency. Overlapping tiles used to fade one by
-          one, so each showed the tile behind through itself. Now the stack darkens as a
-          group, and only its outer edge is ever see-through.
-        */
         node.style.opacity = clamp((maxDepth - ad) / EDGE_FADE, 0, 1).toFixed(3);
         node.style.filter = `grayscale(${clamp(ad * 1.4, 0, 1).toFixed(3)}) brightness(${(
           1 - Math.min(0.62, ad * 0.24)
@@ -308,17 +295,15 @@ export function WorksSection() {
                 tileRefs.current[i] = node;
               }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="tile__image"
-                src={work.image}
-                alt={work.imageAlt}
-                width={1200}
-                height={900}
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-              />
+              {i < loaded ? (
+                <Image
+                  className="tile__image"
+                  src={work.image}
+                  alt={work.imageAlt}
+                  sizes="(max-width: 1023px) 270px, 510px"
+                  draggable={false}
+                />
+              ) : null}
               <figcaption className="tile__caption">
                 <span>{String(i + 1).padStart(2, "0")}</span>
                 <span>{work.category}</span>
@@ -330,29 +315,27 @@ export function WorksSection() {
         <WorkDetail item={item} open={detail} reducedMotion={reducedMotion} />
       </div>
 
-      {/*
-        Every item as plain text. The carousel is a presentation of this list,
-        not the only copy of it, so the content survives with JavaScript off
-        and reads cleanly to assistive technology.
-      */}
-      <ul className="works__sr">
-        {WORKS.map((work) => (
-          <li key={work.id}>
-            <h3>{work.title}</h3>
-            <p>{work.description}</p>
-            <p>
-              {work.category} &middot; {work.duration} &middot; {work.role} &middot;{" "}
-              {work.team}
-            </p>
-            {work.links.map((link) => (
-              // Screen readers reach these by reading; the visible panel has the tab stops.
-              <a key={link.href} href={link.href} tabIndex={-1}>
-                {link.label ?? link.kind}
-              </a>
-            ))}
-          </li>
-        ))}
-      </ul>
+      {WORKS_AS_TEXT}
     </section>
   );
 }
+
+const WORKS_AS_TEXT = (
+  <ul className="works__sr">
+    {WORKS.map((work) => (
+      <li key={work.id}>
+        <h3>{work.title}</h3>
+        <p>{work.description}</p>
+        <p>
+          {work.category} &middot; {work.duration} &middot; {work.role} &middot;{" "}
+          {work.team}
+        </p>
+        {work.links.map((link) => (
+          <a key={link.href} href={link.href} tabIndex={-1}>
+            {link.label ?? link.kind}
+          </a>
+        ))}
+      </li>
+    ))}
+  </ul>
+);

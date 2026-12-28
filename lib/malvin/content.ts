@@ -26,7 +26,6 @@ export interface Block {
   id: BlockId;
   number: string;
   label: string;
-  /** The label as authored lines. */
   labelLines: string[];
   hint: string;
   title: string;

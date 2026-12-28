@@ -5,6 +5,7 @@ import { WaveBehaviour, type LabelPaint } from "@/lib/glyph/behaviours/wave";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { useScramble } from "@/lib/scramble";
 import type { Block } from "@/lib/malvin/content";
+import { ink, paper } from "@/lib/theme";
 
 function TitleLine({
   text,
@@ -54,6 +55,8 @@ export function InfoBlock({
     []
   );
 
+  const typeRef = useRef(new Map<Element, Pick<LabelPaint, "font" | "letterSpacing">>());
+
   const { ref: hintRef, start: scrambleHint } = useScramble("VIEW");
 
   useEffect(() => {
@@ -61,16 +64,10 @@ export function InfoBlock({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const bg =
-      getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
-      "#181816";
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
-
+    const fg = paper();
     const surface = new GlyphSurface(canvas, { capacity: 1400, color: fg });
     const wave = new WaveBehaviour();
-    wave.bodyColor = bg;
+    wave.bodyColor = ink();
 
     wave.labelSource = (): LabelPaint[] | null => {
       const c = canvasRef.current;
@@ -80,18 +77,24 @@ export function InfoBlock({
 
       for (const { node } of linesRef.current) {
         if (!node.isConnected) continue;
-        const cs = getComputedStyle(node);
-        const size = parseFloat(cs.fontSize);
+        let type = typeRef.current.get(node);
+        if (!type) {
+          const cs = getComputedStyle(node);
+          type = {
+            font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
+            letterSpacing: cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing,
+          };
+          typeRef.current.set(node, type);
+        }
         const rect = node.getBoundingClientRect();
         if (rect.width < 1) continue;
 
         out.push({
           text: node.textContent ?? "",
-          font: `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`,
           x: rect.left - base.left,
           baseline: rect.top - base.top + rect.height * 0.78,
-          letterSpacing: cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing,
           color: fg,
+          ...type,
         });
       }
       return out;
@@ -110,6 +113,7 @@ export function InfoBlock({
   }, [reducedMotion]);
 
   const enter = useCallback(() => {
+    typeRef.current.clear();
     for (const { start } of linesRef.current) start();
     scrambleHint();
     const s = surfaceRef.current;

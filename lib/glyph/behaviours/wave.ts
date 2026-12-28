@@ -7,10 +7,6 @@ const PERIOD = 2.6;
 const BAND = 0.5;
 const CREST = 30;
 const CREST_WAVE = 150;
-/*
-  Nested paths give the front a soft shoulder while staying one continuous shape; per-cell tinting reads as
-  a mosaic and would collide with the photo, which is the one place on the site allowed to look like...
-*/
 const BODY_LAYERS = 24;
 const BODY_ALPHA = 0.115;
 const CURSOR_RADIUS = 90;
@@ -21,7 +17,6 @@ const SWAP_MS = 90;
 export interface LabelPaint {
   text: string;
   font: string;
-  /** Left edge and baseline of the text, in surface-local CSS px. */
   x: number;
   baseline: number;
   letterSpacing: string;
@@ -186,10 +181,6 @@ export class WaveBehaviour implements GlyphBehaviour {
     const ctx = s.ctx;
     const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
 
-    /*
-      Adding the cursor arc as a second subpath of the band polygon cancels under the nonzero fill
-      rule wherever their windings oppose, which punches a hole in the clip exactly where the pointer is -- the one...
-    */
     const stroke = (clip: () => void) => {
       ctx.save();
       clip();

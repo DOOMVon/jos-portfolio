@@ -1,3 +1,5 @@
+import portrait from "@/public/id-portrait.jpg";
+
 export type SocialId = "instagram" | "linkedin" | "github" | "email";
 
 export interface Social {
@@ -37,14 +39,11 @@ export const SOCIALS: Social[] = [
 export const ID_CARD = {
   name: "Malvin Jonathan",
   roles: ["Founder", "UI/UX", "Fullstack Dev", "Designer"],
-  portrait: "/id-portrait.jpg",
+  portrait,
   issued: "2026",
   serial: "MJ-0001",
 } as const;
 
-/**
- * The one time-sensitive line on the site. The date does the work, so it needs no
- * colour, badge or exclamation mark. Set it to "" to remove the line.
- */
+/** Set to "" to hide the line. */
 export const AVAILABILITY =
   "Open to internships from January 2027. Email me to agree on dates.";

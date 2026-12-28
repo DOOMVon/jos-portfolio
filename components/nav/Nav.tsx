@@ -5,12 +5,9 @@ import { DecodeBehaviour } from "@/lib/glyph/behaviours/decode";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { sampleElements } from "@/lib/glyph/targets/textMask";
 import { createLoop } from "@/lib/glyph/ticker";
+import { useReducedMotion } from "@/lib/media";
 import { useScramble } from "@/lib/scramble";
-
-/*
-  At the landing scroll position it occupies exactly the box it always did; `.page` carries compensating
-  top padding, so the hero sits where it always sat. The bar itself never moves and never stops accepting...
-*/
+import { paper } from "@/lib/theme";
 
 const ITEMS = [
   { label: "HOME", href: "#top", target: "top" },
@@ -20,14 +17,9 @@ const ITEMS = [
   { label: "CONTACT", href: "#contacts", target: "contacts" },
 ] as const;
 
-/*
-  Hysteresis. Dispersing and reassembling use different thresholds so small
-  scroll jitter around one value cannot flap the bar in and out.
-*/
 const HIDE_AFTER = 90;
 const SHOW_BELOW = 24;
 const HOVER_BAND = 120;
-/** Touch has no hover, so scrolling back up this far asks for the bar instead. */
 const PULL_UP = 48;
 
 function NavItem({
@@ -35,11 +27,13 @@ function NavItem({
   href,
   target,
   current,
+  onGo,
 }: {
   label: string;
   href: string;
-  target: string | null;
+  target: string;
   current: boolean;
+  onGo: (target: string) => void;
 }) {
   const { ref, start } = useScramble(label);
 
@@ -52,7 +46,7 @@ function NavItem({
       onFocus={start}
       onClick={(e) => {
         e.preventDefault();
-        if (!target) return;
+        onGo(target);
         if (target === "top") {
           window.scrollTo({ top: 0, behavior: "smooth" });
           return;
@@ -75,40 +69,55 @@ export function Nav() {
   const surfaceRef = useRef<GlyphSurface | null>(null);
   const decodeRef = useRef<DecodeBehaviour | null>(null);
   const appliedRef = useRef("");
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = useReducedMotion();
   const [active, setActive] = useState<string>("top");
 
+  const located = useRef("top");
+  const heading = useRef<string | null>(null);
+
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          located.current = target.id;
+          if (heading.current && heading.current !== target.id) continue;
+          heading.current = null;
+          setActive(target.id);
+        }
+      },
+      { rootMargin: "-50% 0px -50% 0px" }
+    );
+    for (const { target } of ITEMS) {
+      const section = document.getElementById(target);
+      if (section) observer.observe(section);
+    }
+
+    const settle = () => {
+      if (!heading.current) return;
+      heading.current = null;
+      setActive(located.current);
+    };
+    const interrupts = ["scrollend", "wheel", "touchstart", "keydown"] as const;
+    for (const type of interrupts) {
+      window.addEventListener(type, settle, { passive: true });
+    }
+    return () => {
+      observer.disconnect();
+      for (const type of interrupts) window.removeEventListener(type, settle);
+    };
   }, []);
 
-  useEffect(() => {
-    const sections = ITEMS.slice(1)
-      .map((item) => document.getElementById(item.target))
-      .filter((el): el is HTMLElement => el !== null);
-
-    const locate = () => {
-      let next = "top";
-      for (const el of sections) {
-        if (el.getBoundingClientRect().top <= window.innerHeight * 0.5) next = el.id;
-      }
-      setActive(next);
-    };
-    locate();
-    window.addEventListener("scroll", locate, { passive: true });
-    return () => window.removeEventListener("scroll", locate);
+  /** Marks the link right away. `settle` corrects it if the scroll is interrupted. */
+  const go = useCallback((target: string) => {
+    if (target !== located.current) heading.current = target;
+    setActive(target);
   }, []);
 
   const apply = useCallback(() => {
     const bar = barRef.current;
     const decode = decodeRef.current;
     if (!bar || !decode) return;
-    // Runs every frame, so only touch the DOM when the value actually moved.
-    // Snapped at the ends: the spring only approaches them, and 0.001 is a visible veil.
     const v = decode.value;
     const value = v > 0.995 ? "1" : v < 0.005 ? "0" : v.toFixed(3);
     if (value === appliedRef.current) return;
@@ -122,11 +131,7 @@ export function Nav() {
     const canvas = canvasRef.current;
     if (!bar || !canvas) return;
 
-    const fg =
-      getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() ||
-      "#f5f5f0";
-
-    const surface = new GlyphSurface(canvas, { capacity: 700, color: fg });
+    const surface = new GlyphSurface(canvas, { capacity: 700, color: paper() });
     const decode = new DecodeBehaviour();
     decode.sampler = sampleElements;
     decode.source = () =>
@@ -179,7 +184,6 @@ export function Nav() {
     };
 
     const onScroll = () => evaluate();
-    // A keyboard user must never land on a link they cannot see.
     const onFocusIn = (event: FocusEvent) => {
       focused = (event.target as Element).matches(":focus-visible");
       evaluate();
@@ -197,7 +201,6 @@ export function Nav() {
       }
     };
 
-    // rather than recomputed every frame.
     const observer = new ResizeObserver(() => decode.invalidate());
     observer.observe(bar);
 
@@ -226,7 +229,12 @@ export function Nav() {
     <nav className="nav reveal-region" aria-label="Primary" ref={barRef}>
       <canvas ref={canvasRef} className="nav__glyphs" aria-hidden="true" />
       {ITEMS.map((item) => (
-        <NavItem key={item.label} {...item} current={item.target === active} />
+        <NavItem
+          key={item.label}
+          {...item}
+          current={item.target === active}
+          onGo={go}
+        />
       ))}
     </nav>
   );
