@@ -307,14 +307,6 @@ body[data-intro="running"] {
   transition: opacity 120ms linear;
 }
 
-.hero__line--2 {
-  padding-left: clamp(0px, 2vw, 32px);
-}
-
-.hero__line--3 {
-  padding-left: clamp(0px, 7vw, 112px);
-}
-
 .hero__quote[data-decomposed="true"] .hero__line,
 .hero__quote[data-decomposed="true"] .hero__mark {
   opacity: 0;
@@ -388,10 +380,6 @@ body[data-intro="running"] {
   }
   .hero__quote {
     font-size: clamp(1.75rem, 15.5vw, 4.5rem);
-  }
-  .hero__line--2,
-  .hero__line--3 {
-    padding-left: 0;
   }
 }
 

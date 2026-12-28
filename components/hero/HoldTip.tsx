@@ -70,8 +70,7 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
       if (!last) return;
       const box = parent.getBoundingClientRect();
       const line = last.getBoundingClientRect();
-      tx =
-        line.left - box.left + parseFloat(getComputedStyle(last).paddingLeft);
+      tx = line.left - box.left;
       ty = line.bottom - box.top + 28;
     };
 
@@ -98,8 +97,10 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
         const right = px + OFFSET.x + el.offsetWidth + EDGE < window.innerWidth;
         const below =
           py + OFFSET.y + el.offsetHeight + EDGE < window.innerHeight;
-        tx =
-          (right ? px + OFFSET.x : px - OFFSET.x - el.offsetWidth) - box.left;
+        const left = right ? px + OFFSET.x : px - OFFSET.x - el.offsetWidth;
+        // Narrow windows have room on neither side.
+        const max = window.innerWidth - el.offsetWidth - EDGE;
+        tx = Math.max(EDGE, Math.min(max, left)) - box.left;
         ty =
           (below ? py + OFFSET.y : py - OFFSET.y - el.offsetHeight) - box.top;
         resting = false;

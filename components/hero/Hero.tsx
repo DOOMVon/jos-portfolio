@@ -291,7 +291,7 @@ export function Hero() {
           onPointerDown={down}
         >
           {/*
-          Two line sets, one per breakpoint. The hidden set has zero-size
+          Two line sets, one per breakpoint, broken where the widths come out most even. The hidden set has zero-size
           rects, and the sampler skips those, so the engine always measures
           exactly the lines on screen. This is why the quote can never wrap:
           a browser-inserted break would put the particles somewhere the real
@@ -306,26 +306,14 @@ export function Hero() {
             >
               &ldquo;
             </span>
-            <span
-              className="hero__line hero__line--1"
-              data-glyph-target
-              data-glyph-hero
-            >
+            <span className="hero__line" data-glyph-target data-glyph-hero>
               Everything will happen
             </span>
-            <span
-              className="hero__line hero__line--2"
-              data-glyph-target
-              data-glyph-hero
-            >
-              because I&rsquo;m going to
+            <span className="hero__line" data-glyph-target data-glyph-hero>
+              because I&rsquo;m going
             </span>
-            <span
-              className="hero__line hero__line--3"
-              data-glyph-target
-              data-glyph-hero
-            >
-              make it happen.<span aria-hidden="true">&rdquo;</span>
+            <span className="hero__line" data-glyph-target data-glyph-hero>
+              to make it happen.<span aria-hidden="true">&rdquo;</span>
             </span>
           </span>
 
@@ -345,16 +333,16 @@ export function Hero() {
               will happen
             </span>
             <span className="hero__line" data-glyph-target data-glyph-hero>
-              because I&rsquo;m
+              because
             </span>
             <span className="hero__line" data-glyph-target data-glyph-hero>
-              going to
+              I&rsquo;m going
             </span>
             <span className="hero__line" data-glyph-target data-glyph-hero>
-              make it
+              to make
             </span>
             <span className="hero__line" data-glyph-target data-glyph-hero>
-              happen.<span aria-hidden="true">&rdquo;</span>
+              it happen.<span aria-hidden="true">&rdquo;</span>
             </span>
           </span>
         </h1>
