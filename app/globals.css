@@ -548,7 +548,6 @@ body[data-intro="running"] {
   font: inherit;
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
-  transition: opacity var(--dur-base) var(--ease-out);
 }
 
 .block--info {
@@ -558,9 +557,14 @@ body[data-intro="running"] {
   display: block;
 }
 
+/* The popup's sheet lies exactly over the card when this changes, so it must not fade. */
 .block--info[data-hidden="true"] {
   opacity: 0;
   pointer-events: none;
+}
+
+.block--info[data-live="true"] .card__title {
+  opacity: 0;
 }
 
 .block--info:focus-visible {
@@ -690,33 +694,72 @@ body[data-intro="running"] {
 .overlay__canvas {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
 
-.overlay__panel {
+.overlay__frame {
   position: relative;
   width: min(100%, var(--overlay-max));
-  max-height: 82svh;
-  overflow-y: auto;
-  padding: var(--overlay-pad);
+}
+
+.overlay__sheet {
+  position: absolute;
+  inset: 0;
   border: var(--hairline-w) solid var(--fg);
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
-  background: var(--bg);
-  transform-origin: center center;
+  background: var(--fg);
   will-change: transform;
-  transition: transform 620ms var(--ease-out);
 }
 
-.overlay__content {
+.overlay__panel {
+  position: relative;
+  z-index: 2;
+  max-height: 82svh;
+  padding: var(--overlay-pad);
+  color: var(--bg);
+}
+
+/* Only once open, or it would cut off the letters flying in from the card. */
+.overlay__panel[data-revealed="true"] {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.overlay__panel:focus-visible {
+  outline: none;
+}
+
+.overlay__panel[data-revealed="true"]:focus-visible {
+  outline: var(--ring);
+  outline-offset: var(--frame-gap);
+}
+
+.overlay__close:focus-visible {
+  outline-color: var(--bg);
+}
+
+.overlay__content,
+.overlay__close {
   opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+
+.overlay__panel[data-revealed="true"] .overlay__content,
+.overlay__panel[data-revealed="true"] .overlay__close {
+  opacity: 1;
   transition: opacity var(--dur-base) var(--ease-out);
 }
 
-.overlay__panel[data-revealed="true"] .overlay__content {
-  opacity: 1;
+.overlay__panel[data-revealed="true"] .overlay__head {
+  background: var(--fg);
+}
+
+.overlay__panel[data-revealed="false"] .overlay__head::after {
+  opacity: 0;
 }
 
 .overlay__head {
@@ -729,7 +772,6 @@ body[data-intro="running"] {
   gap: calc(var(--grid) * 2);
   margin: calc(var(--overlay-pad) * -1) calc(var(--overlay-pad) * -1) 0;
   padding: calc(var(--grid) * 2) var(--overlay-pad);
-  background: var(--bg);
 }
 
 .overlay__head::after {
@@ -740,22 +782,23 @@ body[data-intro="running"] {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--bg) 90%, transparent) 0%,
-    color-mix(in srgb, var(--bg) 65%, transparent) 30%,
-    color-mix(in srgb, var(--bg) 35%, transparent) 55%,
-    color-mix(in srgb, var(--bg) 10%, transparent) 80%,
+    color-mix(in srgb, var(--fg) 90%, transparent) 0%,
+    color-mix(in srgb, var(--fg) 65%, transparent) 30%,
+    color-mix(in srgb, var(--fg) 35%, transparent) 55%,
+    color-mix(in srgb, var(--fg) 10%, transparent) 80%,
     transparent 100%
   );
 }
 
 .overlay__close {
   position: relative;
+  min-width: 44px;
   min-height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--fg);
+  color: var(--bg);
   font-family: var(--font-utility);
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
@@ -764,17 +807,17 @@ body[data-intro="running"] {
   cursor: pointer;
 }
 
-.overlay__panel[data-flipped="false"] {
-  transition: transform 520ms var(--ease-inout);
+.overlay__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
 }
 
-.overlay__eyebrow {
-  margin: 0;
-  font-family: var(--font-utility);
-  font-size: var(--step--1);
-  font-weight: var(--weight-utility);
-  letter-spacing: var(--tracking-utility);
-  color: var(--fg-metadata);
+.overlay__title span {
+  display: inline-block;
 }
 
 .overlay__body {
@@ -782,14 +825,14 @@ body[data-intro="running"] {
   font-size: var(--step-1);
   line-height: 1.55;
   max-width: 62ch;
-  color: var(--fg);
+  color: var(--bg);
 }
 
 .overlay__body:last-child {
   margin-bottom: 0;
 }
 
-.overlay__head + .overlay__body {
+.overlay__content > .overlay__body:first-child {
   margin-top: calc(var(--grid) * 3.5);
 }
 
@@ -798,7 +841,7 @@ body[data-intro="running"] {
   grid-template-columns: auto 1fr;
   gap: calc(var(--grid) * 3);
   padding: calc(var(--grid) * 3) 0;
-  border-top: var(--hairline-w) solid var(--hairline);
+  border-top: var(--hairline-w) solid var(--ink-ruling);
 }
 
 .service:first-of-type,
@@ -811,7 +854,7 @@ body[data-intro="running"] {
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
   letter-spacing: var(--tracking-utility);
-  color: var(--fg-metadata);
+  color: var(--ink-metadata);
   padding-top: 4px;
 }
 
@@ -829,12 +872,12 @@ body[data-intro="running"] {
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
   letter-spacing: 0.02em;
-  color: var(--fg-metadata);
+  color: var(--ink-metadata);
 }
 
 .tech {
   padding: calc(var(--grid) * 3) 0;
-  border-top: var(--hairline-w) solid var(--hairline);
+  border-top: var(--hairline-w) solid var(--ink-ruling);
 }
 
 .tech__category {
@@ -845,7 +888,7 @@ body[data-intro="running"] {
   font-weight: var(--weight-utility);
   letter-spacing: var(--tracking-utility);
   text-transform: uppercase;
-  color: var(--fg-metadata);
+  color: var(--ink-metadata);
 }
 
 .tech__items {
@@ -859,7 +902,7 @@ body[data-intro="running"] {
   font-family: var(--font-utility);
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
-  color: var(--fg-metadata);
+  color: var(--ink-metadata);
 }
 
 @media (max-width: 1023px) {
@@ -936,7 +979,9 @@ body[data-intro="running"] {
       calc(100svh - 400px)
     );
     aspect-ratio: auto;
-    /* Wipes up from the lower edge and leaves room for the outline. */
+  }
+  /* Wipes up from the lower edge. Only while it does: Safari drops the outline of a clipped card. */
+  .malvin__stage[data-wiping="true"] .block {
     clip-path: inset(
       calc((1 - var(--on)) * 112% - 12px) -12px -12px -12px
     );
@@ -957,8 +1002,8 @@ body[data-intro="running"] {
 
 @media (prefers-reduced-motion: reduce) {
   .card__arrow,
-  .overlay__panel,
-  .overlay__content {
+  .overlay__content,
+  .overlay__close {
     transition: none;
   }
   .overlay__content {

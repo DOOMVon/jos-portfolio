@@ -3,7 +3,7 @@ import { MAX_DPR, PORTRAIT } from "./config";
 import { smoothFalloff } from "./integrator";
 import { BASE_SIZE } from "./renderer";
 import { createLoop } from "./ticker";
-import { mono, paper } from "../theme";
+import { ink, mono, paper } from "../theme";
 
 export interface Box {
   x: number;
@@ -167,6 +167,11 @@ export class Portrait {
   private handAt = 0;
   /** How open the letters are around the hand. Moving opens them, resting lets them close. */
   private stir = 0;
+  /** The opening in the photo: how far open, and the points that make up its trail. */
+  private pane = 0;
+  private paneOpen = false;
+  private trail: Array<{ x: number; y: number }> = [];
+  private hatch = new Bitmap();
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -258,6 +263,7 @@ export class Portrait {
       this.seed[i] = Math.random();
     }
     this.hold = new Float32Array(cols * rows);
+    this.hatch.resize(cols, rows);
     const { w, h } = this.source;
     for (let i = 0; i < this.points; i++) {
       const x = this.pixel[i] % w;
@@ -325,6 +331,25 @@ export class Portrait {
       this.loose = true;
     }
     if (speed > PORTRAIT.sweep) this.push(x, y, vx * 0.45, vy * 0.45, 60);
+    this.wake();
+  }
+
+  /** Opens the photo under the pointer, or closes it when the pointer is not on the card. */
+  look(x: number, y: number): void {
+    const card = this.pose?.card;
+    const on =
+      !!card && x > card.x && x < card.x + card.w && y > card.y && y < card.y + card.h;
+    if (!on && !this.paneOpen) return;
+    if (on) {
+      if (this.pane === 0) this.trail = PORTRAIT.pane.follow.map(() => ({ x, y }));
+      const { frame } = this.pose!;
+      this.handX = x;
+      this.handY = y;
+      this.aimX = (x - frame.x) / frame.w;
+      this.aimY = (y - frame.y) / frame.h - 0.25;
+      this.touchedAt = this.time;
+    }
+    this.paneOpen = on;
     this.wake();
   }
 
@@ -406,6 +431,7 @@ export class Portrait {
 
     // With nobody touching it the light drifts for a while, then rests.
     const alone = this.time - this.touchedAt;
+    const opening = this.openPane(dt);
     const drifting =
       pose.shown > 0 &&
       this.formed > 0.9 &&
@@ -427,10 +453,17 @@ export class Portrait {
 
     if (this.loose) this.settle(Math.min(dt, 1 / 40));
     const writing = this.time - this.wordsAt < PORTRAIT.rewrite + 0.1;
-    const busy = moving || this.loose || writing || !lit || drifting;
+    const busy = moving || opening || this.loose || writing || !lit || drifting;
 
     this.sinceDraw += dt;
-    if (this.dirty || moving || this.loose || !busy || this.sinceDraw >= DRAW) {
+    if (
+      this.dirty ||
+      moving ||
+      opening ||
+      this.loose ||
+      !busy ||
+      this.sinceDraw >= DRAW
+    ) {
       this.sinceDraw = 0;
       if (writing) this.inkWidth = 0;
       this.dirty = false;
@@ -441,9 +474,62 @@ export class Portrait {
 
   private loop = createLoop(this.tick);
 
+  /** Returns true while the opening in the photo is still changing. */
+  private openPane(dt: number): boolean {
+    const wanted = this.paneOpen && this.pose?.shown === 0 ? 1 : 0;
+    if (this.pane === 0 && wanted === 0) return false;
+    this.pane += (wanted - this.pane) * Math.min(1, dt * 9);
+    if (Math.abs(wanted - this.pane) < 0.01) this.pane = wanted;
+    let lagging = 0;
+    this.trail.forEach((point, i) => {
+      const pull = Math.min(1, dt * PORTRAIT.pane.follow[i]);
+      point.x += (this.handX - point.x) * pull;
+      point.y += (this.handY - point.y) * pull;
+      lagging = Math.max(
+        lagging,
+        Math.abs(this.handX - point.x) + Math.abs(this.handY - point.y)
+      );
+    });
+    return this.pane !== wanted || lagging > 0.5;
+  }
+
+  /** Leaves only the letters inside the opening, one whole letter at a time. */
+  private cutPane({ frame }: Pose): void {
+    const { cols, rows, hatch, trail } = this;
+    const { radius, ragged } = PORTRAIT.pane;
+    const { alpha } = hatch;
+    const cw = frame.w / cols;
+    const ch = frame.h / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const i = row * cols + col;
+        const x = frame.x + (col + 0.5) * cw;
+        const y = frame.y + (row + 0.5) * ch;
+        let near = Infinity;
+        for (let k = 0; k < trail.length; k++) {
+          const size = this.pose!.card!.w * radius * this.pane * (1 - k * 0.2);
+          const d = Math.hypot(x - trail[k].x, y - trail[k].y) / Math.max(1, size);
+          if (d < near) near = d;
+        }
+        const grain = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * ragged;
+        alpha[i * 4 + 3] = near < 1 - Math.abs(grain) ? 255 : 0;
+      }
+    }
+    hatch.flush();
+    const { ctx } = this;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(hatch.canvas, frame.x, frame.y, frame.w, frame.h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
   private draw(pose: Pose): void {
     const { ctx, cols } = this;
-    const hidden = this.shown <= 0.004 || this.formed <= 0.004;
+    const paned = this.pane > 0 && pose.shown === 0 && pose.card !== null;
+    const shown = paned ? 1 : this.shown;
+    const hidden = shown <= 0.004 || this.formed <= 0.004;
     this.canvas.style.visibility = hidden ? "hidden" : "visible";
     if (hidden || !this.atlas) return;
     ctx.clearRect(0, 0, this.w, this.h);
@@ -459,9 +545,13 @@ export class Portrait {
       ctx.clip();
     }
     ctx.imageSmoothingQuality = "high";
+    if (paned && card) {
+      ctx.fillStyle = ink();
+      ctx.fillRect(card.x, card.y, card.w, card.h);
+    }
 
     this.shine(pose, flying || this.loose ? this.hold : null, !flying);
-    ctx.globalAlpha = this.shown;
+    ctx.globalAlpha = shown;
     ctx.drawImage(this.under.canvas, frame.x, frame.y, frame.w, frame.h);
 
     if (!flying) {
@@ -481,9 +571,10 @@ export class Portrait {
     const size = this.letterSize(frame.w / cols);
     for (let n = 0; n < placed; n += 4) {
       const i = this.queue[n];
-      ctx.globalAlpha = onLetter(this.queue[n + 3]) * this.shown;
+      ctx.globalAlpha = onLetter(this.queue[n + 3]) * shown;
       this.letter(ctx, i, this.queue[n + 1], this.queue[n + 2], size);
     }
+    if (paned) this.cutPane(pose);
     ctx.restore();
   }
 

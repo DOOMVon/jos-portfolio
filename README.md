@@ -9,10 +9,11 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 ## Highlights
 
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
-- **One engine, six behaviours.** The intro, nav, cards, portrait, works carousel and contact headline share the same atlas, particle buffer, integrator and renderer.
+- **One engine, seven behaviours.** The nav, cards, popup, works carousel and contact headline run on the same surface, clock and colour tokens as the intro.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
-- **The land becomes a face.** Scrolling past the landing lifts the characters off the hills and builds a portrait of me out of my own words. The cursor is the lamp and parts the letters as it moves; they close behind it. A flick or a click scatters them, and hovering a card rewrites it with that card's text. It then shrinks into the photo card. Keyboard users go straight to the cards.
+- **The land becomes a face.** Scrolling past the landing lifts the characters off the hills and builds a portrait of me out of my own words. The cursor is the lamp and parts the letters as it moves; they close behind it. A flick or a click scatters them, and hovering a card rewrites it with that card's text. It then shrinks into the photo card, where the cursor opens the photo to show the letters underneath. Keyboard users go straight to the cards.
+- **Cards that act out their subject.** WHO I AM fills with sentences that flow around the cursor. WHAT I DO builds a table, a request and the screen it feeds, taken from Tanggap. TECH drops its names as blocks you can push. Each starts from its own printed letters and returns to them, plays once and rests. On touch screens they take turns as they come into view.
 - **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
@@ -44,9 +45,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Behaviour | Used in |
 |---|---|
 | `decode` | Header, folding between links and section title |
-| `wave` | About cards |
+| `prose` | WHO I AM card |
+| `build` | WHAT I DO card |
+| `pile` | TECH card, with its own small block physics |
 | `assemble` | About overlay |
-| `pixel` | Portrait |
 | `trail` | Works carousel |
 | `updraft` | Contact headline |
 

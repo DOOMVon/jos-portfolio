@@ -1,11 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { WaveBehaviour, type LabelPaint } from "@/lib/glyph/behaviours/wave";
+import { BuildBehaviour } from "@/lib/glyph/behaviours/build";
+import type { CardBehaviour, CardFace, Spot } from "@/lib/glyph/behaviours/card";
+import { PileBehaviour } from "@/lib/glyph/behaviours/pile";
+import { ProseBehaviour } from "@/lib/glyph/behaviours/prose";
 import { GlyphSurface } from "@/lib/glyph/surface";
+import { NAMES, STORY, type Block } from "@/lib/malvin/content";
 import { useScramble } from "@/lib/scramble";
-import type { Block } from "@/lib/malvin/content";
-import { ink, paper } from "@/lib/theme";
+import { paper } from "@/lib/theme";
+
+interface Printed {
+  node: HTMLSpanElement;
+  text: string;
+  start: () => void;
+}
+
+const ACTS: Record<Block["id"], () => CardBehaviour> = {
+  who: () => new ProseBehaviour(STORY),
+  what: () => new BuildBehaviour(),
+  tech: () => new PileBehaviour(NAMES),
+};
 
 function Line({
   text,
@@ -14,20 +29,54 @@ function Line({
 }: {
   text: string;
   className: string;
-  register: (node: HTMLSpanElement | null, start: () => void) => void;
+  register: (line: Printed) => () => void;
 }) {
   const { ref, start } = useScramble(text);
+  useEffect(() => {
+    const node = ref.current as HTMLSpanElement | null;
+    if (node) return register({ node, text, start });
+  }, [ref, text, start, register]);
   return (
-    <span
-      className={className}
-      ref={(node) => {
-        ref.current = node;
-        register(node, start);
-      }}
-    >
+    <span className={className} ref={ref} data-text={text}>
       {text}
     </span>
   );
+}
+
+/** The centre of every letter of a line, relative to (left, top). */
+function spots(node: HTMLElement, text: string, left: number, top: number): Spot[] {
+  // A decode may be running. Its noise has other widths.
+  if (node.textContent !== text) node.textContent = text;
+  const letters = node.firstChild;
+  if (!letters) return [];
+  const size = parseFloat(getComputedStyle(node).fontSize);
+  const range = document.createRange();
+  return [...text].map((char, i) => {
+    range.setStart(letters, i);
+    range.setEnd(letters, i + 1);
+    const box = range.getBoundingClientRect();
+    return {
+      char,
+      x: box.left + box.width / 2 - left,
+      y: box.top + box.height / 2 - top,
+      size,
+    };
+  });
+}
+
+const printedLetters = (line: Spot[]) => line.filter(({ char }) => char !== " ");
+
+/** Where a card's title is printed, in the window. */
+export const printedTitle = (card: HTMLElement): Spot[] =>
+  Array.from(card.querySelectorAll<HTMLSpanElement>(".card__title-line")).flatMap(
+    (node) => printedLetters(spots(node, node.dataset.text ?? "", 0, 0))
+  );
+
+export interface Opening {
+  block: Block;
+  card: HTMLElement;
+  /** The title's letters in the window, where the popup picks them up. */
+  title: Spot[];
 }
 
 export function InfoBlock({
@@ -36,122 +85,176 @@ export function InfoBlock({
   reducedMotion,
   hidden,
   play,
+  demo,
   onPeek,
 }: {
   block: Block;
-  onOpen: (rect: DOMRect) => void;
+  onOpen: (opening: Opening) => void;
   reducedMotion: boolean;
   hidden: boolean;
   play: boolean;
+  /** Acts out on its own, for screens without a pointer. */
+  demo: boolean;
   onPeek: (id: Block["id"] | null) => void;
 }) {
   const rootRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const indexRef = useRef<HTMLSpanElement>(null);
+  const footRef = useRef<HTMLSpanElement>(null);
   const surfaceRef = useRef<GlyphSurface | null>(null);
-  const waveRef = useRef<WaveBehaviour | null>(null);
+  const actRef = useRef<CardBehaviour | null>(null);
+  const linesRef = useRef<Printed[]>([]);
+  /** Set while its popup closes, so the card rests until someone turns to it again. */
+  const backRef = useRef(false);
 
-  const linesRef = useRef<Array<{ node: HTMLSpanElement; start: () => void }>>([]);
-  const register = useCallback(
-    (node: HTMLSpanElement | null, start: () => void) => {
-      linesRef.current = linesRef.current.filter((l) => l.node.isConnected);
-      if (node && !linesRef.current.some((l) => l.node === node)) {
-        linesRef.current.push({ node, start });
-      }
-    },
-    []
-  );
-
-  const typeRef = useRef(new Map<Element, Pick<LabelPaint, "font" | "letterSpacing" | "size">>());
-
-  const { ref: hintRef, start: scrambleHint } = useScramble("VIEW");
+  const register = useCallback((line: Printed) => {
+    linesRef.current.push(line);
+    return () => {
+      linesRef.current = linesRef.current.filter((other) => other !== line);
+    };
+  }, []);
 
   useEffect(() => {
-    if (reducedMotion) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const root = rootRef.current;
+    if (reducedMotion || !canvas || !root) return;
 
-    const fg = paper();
-    const surface = new GlyphSurface(canvas, { capacity: 1400, color: fg });
-    const wave = new WaveBehaviour();
-    wave.bodyColor = ink();
-
-    wave.labelSource = (): LabelPaint[] | null => {
-      const c = canvasRef.current;
-      if (!c) return null;
-      const base = c.getBoundingClientRect();
-      const out: LabelPaint[] = [];
-
-      for (const { node } of linesRef.current) {
-        if (!node.isConnected) continue;
-        let type = typeRef.current.get(node);
-        if (!type) {
-          const cs = getComputedStyle(node);
-          type = {
-            font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
-            letterSpacing: cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing,
-            size: parseFloat(cs.fontSize),
-          };
-          typeRef.current.set(node, type);
-        }
-        const rect = node.getBoundingClientRect();
-        if (rect.width < 1) continue;
-
-        out.push({
-          text: node.textContent ?? "",
-          x: rect.left - base.left,
-          baseline: rect.top - base.top + rect.height / 2 + type.size * 0.355,
-          width: rect.width,
-          color: fg,
-          ...type,
-        });
-      }
-      return out;
+    const surface = new GlyphSurface(canvas, { capacity: 1, color: paper() });
+    const act = ACTS[block.id]();
+    act.onHome = () => {
+      root.dataset.live = "false";
     };
-
     surface.mount();
-    surface.setBehaviour(wave);
+    surface.setBehaviour(act);
     surfaceRef.current = surface;
-    waveRef.current = wave;
-
+    actRef.current = act;
     return () => {
+      act.reset();
       surface.destroy();
       surfaceRef.current = null;
-      waveRef.current = null;
+      actRef.current = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, block.id]);
 
   useEffect(() => {
     if (play) for (const { start } of linesRef.current) start();
   }, [play]);
 
+  const read = useCallback((): CardFace | null => {
+    const canvas = canvasRef.current;
+    const index = indexRef.current;
+    const foot = footRef.current;
+    if (!canvas || !index || !foot) return null;
+    const base = canvas.getBoundingClientRect();
+    const top = index.getBoundingClientRect();
+    const low = foot.getBoundingClientRect();
+    const size = parseFloat(getComputedStyle(index).fontSize);
+    const x = top.left - base.left;
+    const y = top.bottom - base.top + size * 0.9;
+    const lines = linesRef.current.map((line) =>
+      spots(line.node, line.text, base.left, base.top)
+    );
+    const names = block.labelLines.length;
+    return {
+      title: lines
+        .slice(0, names)
+        .flatMap((line, i) => (i ? [{ ...line[0], char: " " }, ...line] : line)),
+      lines: lines.slice(names).map(printedLetters),
+      label: {
+        x: top.right - base.left + size * 0.7,
+        y: (top.top + top.bottom) / 2 - base.top,
+      },
+      size,
+      area: {
+        x,
+        y,
+        w: base.width - x * 2,
+        h: low.top - base.top - size * 0.8 - y,
+      },
+    };
+  }, [block.labelLines.length]);
+
   const enter = useCallback(() => {
-    typeRef.current.clear();
-    for (const { start } of linesRef.current) start();
-    scrambleHint();
-    const s = surfaceRef.current;
-    const w = waveRef.current;
-    if (!s || !w) return;
-    w.enter();
-    s.run();
-  }, [scrambleHint]);
+    const act = actRef.current;
+    const root = rootRef.current;
+    if (!act || !root) return;
+    if (act.away) act.stay();
+    else {
+      const face = read();
+      if (!face) return;
+      act.enter(face);
+    }
+    root.dataset.live = "true";
+    surfaceRef.current?.run();
+  }, [read]);
 
   const leave = useCallback(() => {
-    waveRef.current?.leave();
     surfaceRef.current?.pointer(-9999, -9999, false);
+    actRef.current?.leave();
+    surfaceRef.current?.run();
   }, []);
 
-  const move = useCallback((event: React.PointerEvent) => {
-    const s = surfaceRef.current;
-    const canvas = canvasRef.current;
-    if (!s || !canvas) return;
-    const r = canvas.getBoundingClientRect();
-    s.pointer(event.clientX - r.left, event.clientY - r.top, true);
-  }, []);
+  const attend = useCallback(() => {
+    if (backRef.current) return;
+    enter();
+    onPeek(block.id);
+  }, [enter, onPeek, block.id]);
+
+  const turnAway = useCallback(() => {
+    // The popup takes the pointer and the focus from the card. That is not turning away.
+    if (rootRef.current?.dataset.hidden === "true") return;
+    backRef.current = false;
+    leave();
+    onPeek(null);
+  }, [leave, onPeek]);
+
+  useEffect(() => {
+    if (!demo) return;
+    enter();
+    return leave;
+  }, [demo, enter, leave]);
+
+  const move = useCallback(
+    (event: React.PointerEvent) => {
+      const surface = surfaceRef.current;
+      const act = actRef.current;
+      if (event.pointerType === "touch" || !surface || !act) return;
+      if (backRef.current) {
+        if (!event.movementX && !event.movementY) return;
+        backRef.current = false;
+      }
+      // React misses the enter when the first movement on the page lands on a card.
+      if (!act.away) attend();
+      if (!act.away) return;
+      const box = surface.canvas.getBoundingClientRect();
+      surface.pointer(event.clientX - box.left, event.clientY - box.top, true);
+      act.wake();
+      surface.run();
+    },
+    [attend]
+  );
 
   const activate = useCallback(() => {
-    const el = rootRef.current;
-    if (el) onOpen(el.getBoundingClientRect());
-  }, [onOpen]);
+    const card = rootRef.current;
+    const canvas = canvasRef.current;
+    if (!card || !canvas) return;
+    const act = actRef.current;
+    const letters = act?.away ? act.title() : (read()?.title ?? []);
+    const { left, top } = canvas.getBoundingClientRect();
+    onOpen({
+      block,
+      card,
+      title: printedLetters(letters).map((spot) => ({
+        ...spot,
+        x: spot.x + left,
+        y: spot.y + top,
+      })),
+    });
+    act?.reset();
+    // The pointer may leave while the popup is open, and then nothing would give the photo back.
+    onPeek(null);
+    backRef.current = true;
+  }, [block, onOpen, onPeek, read]);
 
   return (
     <button
@@ -160,32 +263,33 @@ export function InfoBlock({
       className="block block--info card"
       data-hidden={hidden}
       aria-label={`Open ${block.title}: ${block.preview.join(", ")}`}
-      onPointerEnter={(e) => {
-        if (e.pointerType === "touch") return;
-        enter();
-        onPeek(block.id);
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") attend();
       }}
       onPointerMove={move}
-      onPointerLeave={(e) => {
-        if (e.pointerType === "touch") return;
-        leave();
-        onPeek(null);
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "touch") turnAway();
       }}
-      onFocus={(e) => {
-        if (e.currentTarget.matches(":focus-visible")) onPeek(block.id);
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) attend();
       }}
-      onBlur={() => onPeek(null)}
+      onBlur={turnAway}
       onClick={activate}
     >
       <canvas ref={canvasRef} className="block__canvas" aria-hidden="true" />
 
-      <span className="card__index" aria-hidden="true">
+      <span ref={indexRef} className="card__index" aria-hidden="true">
         {block.number}
       </span>
 
       <span className="card__title">
-        {block.labelLines.map((line, i) => (
-          <Line key={i} className="card__title-line" text={line} register={register} />
+        {block.labelLines.map((line) => (
+          <Line
+            key={line}
+            className="card__title-line"
+            text={line}
+            register={register}
+          />
         ))}
         <span className="card__rule" aria-hidden="true" />
         {block.preview.map((line) => (
@@ -193,9 +297,11 @@ export function InfoBlock({
         ))}
       </span>
 
-      <span className="card__foot">
-        <span ref={hintRef as React.RefObject<HTMLSpanElement>}>VIEW</span>
-        <span className="card__arrow" aria-hidden="true">&#8599;</span>
+      <span ref={footRef} className="card__foot">
+        VIEW
+        <span className="card__arrow" aria-hidden="true">
+          &#8599;
+        </span>
       </span>
     </button>
   );

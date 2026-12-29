@@ -6,7 +6,8 @@ let last = 0;
 let bound = false;
 
 function frame(now: number): void {
-  const dt = Math.min(0.05, (now - last) / 1000) || 0;
+  // The first frame after a sleep can be stamped before the wake.
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
 
   for (const fn of subscribers) fn(now, dt);

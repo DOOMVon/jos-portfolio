@@ -96,7 +96,7 @@ export const BLOCKS: Block[] = [
     number: "03",
     label: "TECH",
     labelLines: ["TECH"],
-    preview: ["React, Next.js", "Node, PostgreSQL", "Go, TypeScript"],
+    preview: ["React, Next.js", "Node.js, PostgreSQL", "Go, TypeScript"],
     title: "Tech",
     entries: [
       {
@@ -145,3 +145,13 @@ export const WORDS = {
     ])
   ) as Record<BlockId, string>),
 };
+
+const listed = (id: BlockId) => BLOCKS.find((block) => block.id === id)?.entries ?? [];
+
+/** What WHO I AM says about itself on the card. */
+export const STORY = listed("who").map(wordsOf).join(" ");
+
+/** The blocks of the TECH card. Longer entries are topics, not tools. */
+export const NAMES = listed("tech")
+  .flatMap((entry) => wordsOf(entry).split(/\s*[·/]\s*/))
+  .filter((name) => name.length <= 12);

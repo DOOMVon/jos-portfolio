@@ -153,6 +153,8 @@ export const PORTRAIT = {
   drift: 9,
   /** How the letters part around a moving hand: how wide and how far as shares of the picture, and how fast they close. */
   part: { reach: 0.17, spread: 0.085, close: 2.4 },
+  /** The opening the pointer makes in the photo: its size as a share of the card's width, how ragged its edge is, and how the trail follows. */
+  pane: { radius: 0.31, ragged: 0.28, follow: [16, 8, 4.5] },
   /** Pixels per second. Faster than this also throws them. */
   sweep: 1900,
   reach: 0.2,

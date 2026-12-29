@@ -151,7 +151,9 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
       if (scene) {
         const rise = smooth((q - RISE.from) / (RISE.to - RISE.from));
         pinned.style.setProperty("--rise", rise.toFixed(3));
-        pinned.style.setProperty("--form", clamp01((q - 0.3) / 0.4).toFixed(3));
+        const form = clamp01((q - 0.3) / 0.4);
+        pinned.style.setProperty("--form", form.toFixed(3));
+        pinned.dataset.wiping = String(form < 1);
         showPhoto(q >= PHOTO && peeking === null);
       }
 
@@ -210,8 +212,13 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
     };
 
     const onMove = (event: PointerEvent) => {
-      if (!photo) portrait.hand(event.clientX, event.clientY, event.timeStamp);
+      const { clientX, clientY, timeStamp } = event;
+      if (!photo) portrait.hand(clientX, clientY, timeStamp);
+      else if (event.pointerType !== "touch" && root.contains(event.target as Node)) {
+        portrait.look(clientX, clientY);
+      } else onLeave();
     };
+    const onLeave = () => portrait.look(-1, -1);
     const onDown = (event: PointerEvent) => {
       if (!scene) {
         if (!holder.contains(event.target as Node)) return;
@@ -251,6 +258,7 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     root.addEventListener("pointerdown", onDown);
+    root.addEventListener("pointerleave", onLeave);
     return () => {
       gone = true;
       window.clearTimeout(rest);
@@ -259,6 +267,7 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
       window.removeEventListener("scroll", update);
       window.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerdown", onDown);
+      root.removeEventListener("pointerleave", onLeave);
       horizon.current?.release(0);
       portrait.destroy();
       api.current = { peek: () => {}, settle: () => {} };
@@ -266,6 +275,7 @@ export const PortraitCanvas = forwardRef<PortraitHandle, Props>(function Portrai
         pinned.style.removeProperty(name);
       }
       delete pinned.dataset.arrived;
+      delete pinned.dataset.wiping;
     };
   }, [
     section,

@@ -5,8 +5,8 @@ import type { GlyphBehaviour, GlyphSurface } from "../surface";
 
 export type AssembleState = "idle" | "opening" | "open" | "closing";
 
-const OPEN_MS = 620;
-const CLOSE_MS = 520;
+export const OPEN_MS = 620;
+export const CLOSE_MS = 520;
 const K = 150;
 const C = 24.5;
 
@@ -121,8 +121,13 @@ export class AssembleBehaviour implements GlyphBehaviour {
     }
   }
 
-  close(s: GlyphSurface, now: number): void {
+  close(
+    s: GlyphSurface,
+    now: number,
+    into: { x: number; y: number; w: number; h: number }
+  ): void {
     if (this.state === "idle" || this.state === "closing") return;
+    this.from = into;
 
     const sample = this.targets;
     this.started = now;

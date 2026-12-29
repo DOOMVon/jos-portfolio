@@ -9,6 +9,8 @@ export interface GlyphBehaviour {
   layout?(surface: GlyphSurface): void;
   update(surface: GlyphSurface, dt: number, now: number): void;
   isActive(surface: GlyphSurface): boolean;
+  /** True while the drawing should stay up but nothing in it moves. */
+  isResting?(): boolean;
   prePaint?(surface: GlyphSurface): void;
   paint?(surface: GlyphSurface): void;
 }
@@ -119,6 +121,9 @@ export class GlyphSurface {
     if (!behaviour.isActive(this)) {
       this.clear();
       this.stop();
+    } else if (behaviour.isResting?.()) {
+      this.unsubscribe?.();
+      this.unsubscribe = null;
     }
   };
 }
