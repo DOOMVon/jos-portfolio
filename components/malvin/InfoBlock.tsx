@@ -5,6 +5,7 @@ import { BuildBehaviour } from "@/lib/glyph/behaviours/build";
 import type { CardBehaviour, CardFace, Spot } from "@/lib/glyph/behaviours/card";
 import { PileBehaviour } from "@/lib/glyph/behaviours/pile";
 import { ProseBehaviour } from "@/lib/glyph/behaviours/prose";
+import { printedLetters, spots } from "@/lib/glyph/spots";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { NAMES, STORY, type Block } from "@/lib/malvin/content";
 import { useScramble } from "@/lib/scramble";
@@ -42,29 +43,6 @@ function Line({
     </span>
   );
 }
-
-/** The centre of every letter of a line, relative to (left, top). */
-function spots(node: HTMLElement, text: string, left: number, top: number): Spot[] {
-  // A decode may be running. Its noise has other widths.
-  if (node.textContent !== text) node.textContent = text;
-  const letters = node.firstChild;
-  if (!letters) return [];
-  const size = parseFloat(getComputedStyle(node).fontSize);
-  const range = document.createRange();
-  return [...text].map((char, i) => {
-    range.setStart(letters, i);
-    range.setEnd(letters, i + 1);
-    const box = range.getBoundingClientRect();
-    return {
-      char,
-      x: box.left + box.width / 2 - left,
-      y: box.top + box.height / 2 - top,
-      size,
-    };
-  });
-}
-
-const printedLetters = (line: Spot[]) => line.filter(({ char }) => char !== " ");
 
 /** Where a card's title is printed, in the window. */
 export const printedTitle = (card: HTMLElement): Spot[] =>

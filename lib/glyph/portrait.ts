@@ -2,6 +2,7 @@ import { getAtlas, textGlyph, type GlyphAtlas } from "./atlas";
 import { MAX_DPR, PORTRAIT } from "./config";
 import { smoothFalloff } from "./integrator";
 import { BASE_SIZE } from "./renderer";
+import { Bitmap, Sheet } from "./sheet";
 import { createLoop } from "./ticker";
 import { ink, mono, paper } from "../theme";
 
@@ -715,42 +716,6 @@ export class Portrait {
 }
 
 const onLetter = (light: number) => Math.min(1, 0.1 + light * 1.1);
-
-/** An offscreen canvas that keeps its size until asked for another. */
-class Sheet {
-  readonly canvas = document.createElement("canvas");
-  readonly pen = this.canvas.getContext("2d");
-
-  resize(width: number, height: number): void {
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
-  }
-}
-
-/** Paper-coloured light, set through its alpha one pixel at a time. */
-class Bitmap extends Sheet {
-  private data = new ImageData(1, 1);
-
-  get alpha(): Uint8ClampedArray {
-    return this.data.data;
-  }
-
-  resize(width: number, height: number): void {
-    super.resize(width, height);
-    this.data = new ImageData(width, height);
-  }
-
-  flush(): void {
-    const { pen, canvas } = this;
-    if (!pen) return;
-    pen.putImageData(this.data, 0, 0);
-    pen.globalCompositeOperation = "source-in";
-    pen.fillStyle = paper();
-    pen.fillRect(0, 0, canvas.width, canvas.height);
-    pen.globalCompositeOperation = "source-over";
-  }
-}
 
 const FIELDS = [
   "u",

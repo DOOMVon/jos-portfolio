@@ -39,15 +39,6 @@ export function MalvinSection() {
     []
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
-
   // Without a pointer each card acts once as it comes into view, one at a time.
   useEffect(() => {
     const grid = gridRef.current;

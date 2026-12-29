@@ -9,16 +9,17 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 ## Highlights
 
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
-- **One engine, seven behaviours.** The nav, cards, popup, works carousel and contact headline run on the same surface, clock and colour tokens as the intro.
+- **One engine, six behaviours.** The nav, cards, popups and contact headline run on the same surface, clock and colour tokens as the intro.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
 - **The land becomes a face.** Scrolling past the landing lifts the characters off the hills and builds a portrait of me out of my own words. The cursor is the lamp and parts the letters as it moves; they close behind it. A flick or a click scatters them, and hovering a card rewrites it with that card's text. It then shrinks into the photo card, where the cursor opens the photo to show the letters underneath. Keyboard users go straight to the cards.
 - **Cards that act out their subject.** WHO I AM fills with sentences that flow around the cursor. WHAT I DO builds a table, a request and the screen it feeds, taken from Tanggap. TECH drops its names as blocks you can push. Each starts from its own printed letters and returns to them, plays once and rests. On touch screens they take turns as they come into view.
+- **One project becomes the next.** In Works the picture breaks into about 6,000 letters, and the same letters rebuild as the next project. Each one lands where the new picture is about as bright as the spot it left. It follows the scroll both ways and settles on a real picture as soon as you stop. Opening a project folds its picture and title into a sheet of paper with the problem, my part and the result.
 - **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
-- **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Works screenshots arrive as the carousel comes near, as AVIF, and are cached permanently.
+- **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Project images arrive as Works comes near, two ahead at most, as AVIF, and are cached permanently.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro, and the plain photo and cards instead of the portrait.
 
 ## How the engine works
@@ -38,6 +39,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Text mask | `lib/glyph/targets/textMask.ts` | Samples text into points, so particles can land on real headings |
 | Horizon | `lib/glyph/horizon.ts` | Heightfield landscape with hidden-surface removal, no WebGL |
 | Portrait | `lib/glyph/portrait.ts` | Text laid over a face and lit from the cursor. `public/face.webp` holds brightness (red) and surface direction (green, blue) |
+| Print | `lib/glyph/print.ts` | Takes one picture apart into letters and puts them together as the next. Used by the projects and the activity photos |
 | Surface | `lib/glyph/surface.ts` | Runs a behaviour on any canvas |
 
 ### Behaviours
@@ -48,8 +50,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | `prose` | WHO I AM card |
 | `build` | WHAT I DO card |
 | `pile` | TECH card, with its own small block physics |
-| `assemble` | About overlay |
-| `trail` | Works carousel |
+| `assemble` | Paper sheet, for the About cards and the project stories |
 | `updraft` | Contact headline |
 
 ## Decisions and trade-offs
@@ -63,9 +64,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **Stamp once, light many times.** The portrait is about 5,000 letters. While only the light moves they stay on one offscreen sheet and a small light bitmap is composited over it: 3 draws per frame instead of 5,000. They are drawn one by one only in flight.
 - **The photo is the fallback.** If the light data fails to load, or the browser hides canvas pixels, the section stays a photo and four cards.
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
-- **Depth by brightness, not transparency.** Overlapping tiles in Works stay opaque and darken, so none shows through another.
+- **Pixels over draw calls.** Drawing 6,000 moving letters one by one took 22 ms a frame. Writing them into one pixel buffer and drawing that once takes about 1.3 ms, with the same result.
+- **A list where the stage does not fit.** On very short screens, with reduced motion or without JavaScript, the projects are a plain list with the same content.
 - **Frame rate before detail.** The landscape draws at about 30 fps and widens its columns on slower devices instead of dropping frames.
-- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes. A project image goes in `public/works/` and is imported at the top of `lib/works/content.ts`, so a missing file fails the build instead of the page.
+- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes. A project image goes in `public/works/`, ideally 1600px wide, and is imported at the top of `lib/works/content.ts`, so a missing file fails the build instead of the page.
 
 ## Run locally
 

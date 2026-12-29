@@ -56,10 +56,11 @@
   --block-radius: 0px;
   --hairline-w: 1px;
   --section-gap: clamp(72px, 10svh, 140px);
-  --tile-w: clamp(200px, 24vw, 380px);
-  --tile-ratio: 4 / 3;
+  /* The project images are 627px wide. Raise the 800px once they are larger. */
+  --work-w: min(55vw, 800px, calc((100svh - 230px) * 4 / 3));
+  --work-ratio: 4 / 3;
   --malvin-travel: 130svh;
-  --works-step: 78svh;
+  --works-step: 62svh;
 
   --book-w: min(88vw, 1040px, calc((100svh - 220px) * 1.5));
   --book-ratio: 3 / 2;

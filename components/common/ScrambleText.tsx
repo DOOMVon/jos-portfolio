@@ -10,7 +10,7 @@ export function ScrambleText({
   id,
   play = false,
 }: {
-  as?: "h2" | "p" | "span";
+  as?: "h2" | "h3" | "p" | "span";
   text: string;
   className?: string;
   id?: string;

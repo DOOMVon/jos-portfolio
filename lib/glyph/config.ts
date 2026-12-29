@@ -161,3 +161,26 @@ export const PORTRAIT = {
   heal: { k: 46, c: 9.5 },
   rewrite: 0.55,
 } as const;
+
+export const PRINT = {
+  /** Width of one letter in pixels, and the fewest and most across a picture. */
+  cell: 8.4,
+  minCols: 56,
+  maxCols: 92,
+  /** Size of a letter against its cell. */
+  letter: 1.5,
+  /** How far letters may stray outside the picture, in pixels. */
+  bleed: 56,
+  maxDpr: 1.5,
+  /** Moments of one change, 0 to 1. Breaking up, in flight, coming together. */
+  breaks: 0.3,
+  leaves: 0.24,
+  lands: 0.76,
+  /** Difference between the first letter to leave and the last. */
+  stagger: 0.16,
+  /** How wide the letters swing on their way, as a share of the picture. */
+  swing: 0.16,
+  /** Groups of equal brightness, and columns within one. Letters keep to their own. */
+  tones: 14,
+  columns: 12,
+} as const;
