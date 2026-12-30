@@ -1,236 +1,143 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { useScramble } from "@/lib/scramble";
-import type { Page } from "@/lib/blogs/content";
-import { ink } from "@/lib/theme";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { numbered, POSTS, type Page } from "@/lib/blogs/content";
+import type { Tool } from "@/lib/sketch/sketch";
+import { PostText } from "./PostText";
+import { SketchCanvas } from "./SketchCanvas";
+import { SketchPage } from "./SketchPage";
 
-// Styled as .bpage. The landing already uses .page.
-
-export interface Stroke {
-  points: number[];
-  erase: boolean;
-  width: number;
+/** Whether the writing is longer than the page. */
+function useOverflow() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      setOver(el.scrollHeight > el.clientHeight + 2);
+    });
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, over };
 }
 
-export type StrokeStore = Map<string, Stroke[]>;
-
-const PENCIL_W = 0.0035;
-const ERASER_W = 0.045;
-
-function Scrambled({ text, className }: { text: string; className?: string }) {
-  const { ref, start } = useScramble(text);
+function PostPage({ page }: { page: Extract<Page, { kind: "post" }> }) {
+  const { post, number } = page;
+  const { ref, over } = useOverflow();
   return (
-    <span
-      ref={ref as React.RefObject<HTMLSpanElement>}
-      className={className}
-      onPointerEnter={(e) => {
-        if (e.pointerType !== "touch") start();
-      }}
-    >
-      {text}
-    </span>
+    <div className="bpage__content bpage__post" data-content data-over={over}>
+      <p className="bpage__meta">
+        <span>{number}</span>
+        <span>{`${post.date} / ${post.category}`}</span>
+      </p>
+      <h3 className="bpage__title">{post.title}</h3>
+      <hr className="bpage__rule" />
+      <div className="bpage__text" ref={ref}>
+        <PostText content={post.content} className="bpage__body" />
+      </div>
+      <Link className="bpage__open" href={`/blogs/${post.id}`} prefetch={false}>
+        {over ? "KEEP READING" : "OPEN AS A PAGE"}
+      </Link>
+    </div>
   );
 }
 
-function drawStroke(
-  ctx: CanvasRenderingContext2D,
-  { points, erase, width }: Stroke,
-  from: number,
-  w: number,
-  h: number
-): void {
-  ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
-  ctx.strokeStyle = ink();
-  ctx.lineWidth = Math.max(1, width * w);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(points[from] * w, points[from + 1] * h);
-  if (points.length === 2) ctx.lineTo(points[0] * w + 0.01, points[1] * h);
-  for (let i = from + 2; i < points.length; i += 2) {
-    ctx.lineTo(points[i] * w, points[i + 1] * h);
-  }
-  ctx.stroke();
-  ctx.globalCompositeOperation = "source-over";
+function ContentsPage({ onOpen }: { onOpen: (post: number) => void }) {
+  return (
+    <div className="bpage__content" data-content>
+      <h3 className="bpage__lede">Contents</h3>
+      <ol className="contents">
+        {POSTS.map((post, i) => (
+          <li key={post.id}>
+            <Link
+              className="contents__row"
+              href={`/blogs/${post.id}`}
+              prefetch={false}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                onOpen(i);
+              }}
+            >
+              <span className="contents__number">{numbered(i)}</span>
+              <span className="contents__title">{post.title}</span>
+              <span className="contents__excerpt">{post.excerpt}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 export function BookPage({
   page,
-  strokes,
-  drawable,
-  onDrawStart,
-  onDrawEnd,
   side,
+  near,
+  live,
+  auto,
+  tool,
+  touch,
+  onTool,
+  onOpen,
 }: {
   page: Page;
-  strokes: StrokeStore;
-  drawable: boolean;
-  onDrawStart: () => void;
-  onDrawEnd: () => void;
   side: "left" | "right";
+  near: boolean;
+  live: boolean;
+  auto: boolean;
+  tool: Tool | null;
+  touch: boolean;
+  onTool: (tool: Tool | null) => void;
+  onOpen: (post: number) => void;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const active = useRef<Stroke | null>(null);
-
-  const size = useRef({ w: 0, h: 0 });
-
-  const redraw = useCallback(() => {
-    const canvas = canvasRef.current;
-    const box = boxRef.current;
-    if (!canvas || !box) return;
-
-    const { width, height } = box.getBoundingClientRect();
-    if (width < 1 || height < 1) return;
-    size.current = { w: width, h: height };
-
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.floor(width * dpr);
-    const h = Math.floor(height * dpr);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    for (const stroke of strokes.get(page.id) ?? []) {
-      drawStroke(ctx, stroke, 0, width, height);
-    }
-  }, [page.id, strokes]);
-
-  const extend = (stroke: Stroke) => {
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const from = Math.max(0, stroke.points.length - 4);
-    drawStroke(ctx, stroke, from, size.current.w, size.current.h);
-  };
-
-  useEffect(() => {
-    redraw();
-    const box = boxRef.current;
-    if (!box) return;
-    const observer = new ResizeObserver(redraw);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [redraw]);
-
-  const toLocal = (event: React.PointerEvent): [number, number] | null => {
-    const box = boxRef.current;
-    if (!box) return null;
-    const r = box.getBoundingClientRect();
-    return [(event.clientX - r.left) / r.width, (event.clientY - r.top) / r.height];
-  };
-
-  const down = (event: React.PointerEvent) => {
-    if (!drawable || event.pointerType === "touch") return;
-    if (event.button !== 0 && event.button !== 2) return;
-
-    const at = toLocal(event);
-    if (!at) return;
-
-    event.preventDefault();
-    (event.target as Element).setPointerCapture?.(event.pointerId);
-
-    const erase = event.button === 2;
-    const stroke: Stroke = {
-      points: [at[0], at[1]],
-      erase,
-      width: erase ? ERASER_W : PENCIL_W,
-    };
-    active.current = stroke;
-
-    const list = strokes.get(page.id) ?? [];
-    list.push(stroke);
-    strokes.set(page.id, list);
-
-    onDrawStart();
-    extend(stroke);
-  };
-
-  const move = (event: React.PointerEvent) => {
-    const stroke = active.current;
-    if (!stroke) return;
-    if (event.buttons === 0) {
-      up(event);
-      return;
-    }
-    const at = toLocal(event);
-    if (!at) return;
-
-    const n = stroke.points.length;
-    const dx = at[0] - stroke.points[n - 2];
-    const dy = at[1] - stroke.points[n - 1];
-    if (dx * dx + dy * dy < 0.000004) return;
-
-    stroke.points.push(at[0], at[1]);
-    extend(stroke);
-  };
-
-  const up = (event: React.PointerEvent) => {
-    if (!active.current) return;
-    active.current = null;
-    (event.target as Element).releasePointerCapture?.(event.pointerId);
-    onDrawEnd();
-  };
-
+  const sketch = page.kind === "sketch";
   return (
-    <div className="bpage" data-side={side} ref={boxRef}>
-      <div className="bpage__rules" aria-hidden="true" />
-
-      <div className="bpage__content">
-        {page.kind === "intro" ? (
-          <>
-            <h3 className="bpage__lede">
-              <Scrambled text="my blogs" />
-            </h3>
-            <p className="bpage__note">
-              A running notebook. Entries are added as they are written.
-            </p>
-          </>
-        ) : null}
-
-        {page.kind === "post" ? (
-          <>
-            <p className="bpage__index">
-              <Scrambled text={String(page.index + 1).padStart(2, "0")} />
-            </p>
-            <h3 className="bpage__title">
-              <Scrambled text={page.post.title} />
-            </h3>
-            <p className="bpage__meta">
-              <Scrambled
-                text={[page.post.date, page.post.category]
-                  .filter(Boolean)
-                  .join("  /  ")}
-              />
-            </p>
-            {page.post.excerpt ? (
-              <p className="bpage__excerpt">{page.post.excerpt}</p>
-            ) : null}
-            <hr className="bpage__rule" />
-            {page.post.content?.map((paragraph, i) => (
-              <p className="bpage__body" key={i}>
-                {paragraph}
+    <div
+      className={sketch ? "bpage bpage--sketch" : "bpage"}
+      data-side={side}
+      data-page={page.id}
+    >
+      {sketch ? (
+        <SketchPage
+          post={page.post}
+          near={near}
+          live={live}
+          auto={auto}
+          tool={tool}
+          touch={touch}
+          onTool={onTool}
+        />
+      ) : (
+        <>
+          <div className="bpage__rules" data-rules aria-hidden="true" />
+          {page.kind === "intro" ? (
+            <div className="bpage__content bpage__intro" data-content>
+              <h3 className="bpage__lede">my blogs</h3>
+              <p className="bpage__note">
+                A running notebook. Entries are added as they are written.
               </p>
-            ))}
-          </>
-        ) : null}
-      </div>
-
-      <canvas
-        ref={canvasRef}
-        className="bpage__ink"
-        data-drawable={drawable}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onContextMenu={(e) => e.preventDefault()}
-      />
+              <p className="bpage__note bpage__note--last">
+                The pencil works on every page. On the right, what you draw becomes
+                real.
+              </p>
+            </div>
+          ) : null}
+          {page.kind === "contents" ? <ContentsPage onOpen={onOpen} /> : null}
+          {page.kind === "post" ? <PostPage page={page} /> : null}
+          <SketchCanvas
+            page={page.id}
+            near={near && !touch}
+            live={live}
+            auto={false}
+            tool={touch ? null : tool}
+          />
+        </>
+      )}
     </div>
   );
 }

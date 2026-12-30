@@ -1,15 +1,27 @@
+/** Part of a paragraph. */
+export type Passage = string | { text: string; href: string };
+export type Paragraph = string | Passage[];
+
 export interface BlogPost {
+  /** Also its address, /blogs/<id>, and the name of its scene in lib/sketch/scenes. */
   id: string;
   title: string;
-  date?: string;
-  category?: string;
-  excerpt?: string;
-  content?: string[];
+  date: string;
+  category: string;
+  excerpt: string;
+  /** Above the page to draw on. */
+  prompt: string;
+  /** What happens there, for people who cannot see it. */
+  sketch: string;
+  content: Paragraph[];
 }
 
-const POSTS: BlogPost[] = [
+export const POSTS: BlogPost[] = [
   {
-    id: "post-01",
+    id: "why-i-stopped-entering-competitions",
+    prompt: "Give them something to land on.",
+    sketch:
+      "Certificates and rankings fall and pile up on the line you draw, until it breaks. What is left is a question: is there a real problem underneath it?",
     title: "Why I stopped entering competitions",
     date: "2026",
     category: "NOTES",
@@ -17,13 +29,20 @@ const POSTS: BlogPost[] = [
     content: [
       "I used to sign up for everything. Every competition was another ranking, another certificate, another line on a CV.",
       "Somewhere along the way I noticed what that was doing to the work. I was building for the judges. For the demo, the pitch, the eight minutes in front of a panel. Not for the problem.",
-      "I still think competitions are useful. Some of my better projects only exist because a deadline forced them into being, and that pressure is hard to reproduce on your own.",
+      [
+        "I still think competitions are useful. ",
+        { text: "Some of my better projects", href: "/#works" },
+        " only exist because a deadline forced them into being, and that pressure is hard to reproduce on your own.",
+      ],
       "What changed is the reason. Winning isn't enough on its own anymore. Before I join something now I want to know whether there's a real problem underneath it, whether I'll learn something I'd actually keep, and what happens to the project the day after the presentation.",
       "Most of them stop there. The ones that don't are the ones I care about.",
     ],
   },
   {
-    id: "post-02",
+    id: "hear-the-problem",
+    prompt: "Draw the way from problem to impact.",
+    sketch:
+      "A ball drops from the word problem and rolls along the line you draw. When it reaches impact, a question appears: what is actually different for the person on the other end?",
     title: "Hear the problem, seek the solution, make the impact",
     date: "2026",
     category: "NOTES",
@@ -37,7 +56,10 @@ const POSTS: BlogPost[] = [
     ],
   },
   {
-    id: "post-03",
+    id: "how-important-is-your-knowledge",
+    prompt: "Connect all three.",
+    sketch:
+      "Three words, film, song and conversation. When your lines connect them, their letters become the word idea.",
     title: "How important is your knowledge?",
     date: "2026",
     category: "NOTES",
@@ -52,7 +74,10 @@ const POSTS: BlogPost[] = [
     ],
   },
   {
-    id: "post-04",
+    id: "keep-moving",
+    prompt: "Draw a way across.",
+    sketch:
+      "Someone runs along the ground and stops at a gap. Draw a line and they run along it.",
     title: "Keep Moving",
     date: "2026",
     category: "NOTES",
@@ -67,7 +92,10 @@ const POSTS: BlogPost[] = [
     ],
   },
   {
-    id: "post-05",
+    id: "ai-for-work",
+    prompt: "Cross out the wrong answer.",
+    sketch:
+      "A confident answer types itself: everything, more features, more screens. Rub it out and the letters become: deciding what is worth making is still on us.",
     title: "AI for work",
     date: "2026",
     category: "NOTES",
@@ -85,19 +113,18 @@ const POSTS: BlogPost[] = [
 
 export type Page =
   | { kind: "intro"; id: string }
-  | { kind: "post"; id: string; post: BlogPost; index: number }
-  | { kind: "blank"; id: string };
+  | { kind: "contents"; id: string }
+  | { kind: "post"; id: string; post: BlogPost; number: string }
+  | { kind: "sketch"; id: string; post: BlogPost };
 
-function paginate(posts: BlogPost[]): Page[] {
-  const pages: Page[] = [{ kind: "intro", id: "intro" }];
-  posts.forEach((post, i) => {
-    pages.push({ kind: "post", id: post.id, post, index: i });
-  });
-  if (pages.length % 2 !== 0) {
-    pages.push({ kind: "blank", id: "blank-end" });
-  }
-  return pages;
-}
+export const numbered = (index: number) => String(index + 1).padStart(2, "0");
 
-export const PAGES = paginate(POSTS);
-export const SPREADS = PAGES.length / 2;
+/** The writing is always on the left, and the page to draw on beside it. */
+export const PAGES: Page[] = [
+  { kind: "intro", id: "intro" },
+  { kind: "contents", id: "contents" },
+  ...POSTS.flatMap((post, i): Page[] => [
+    { kind: "post", id: post.id, post, number: numbered(i) },
+    { kind: "sketch", id: `${post.id}/sketch`, post },
+  ]),
+];

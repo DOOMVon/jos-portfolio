@@ -18,10 +18,12 @@
   --shadow-tile: 0 18px 40px -14px rgb(var(--shadow-tint) / 0.72);
   --shadow-card: 0 28px 56px -18px rgb(var(--shadow-tint) / 0.85);
 
-  --font-display: var(--font-geist-sans), "Neue Haas Grotesk Display",
-    "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-utility: var(--font-geist-mono), "Helvetica Textbook", ui-monospace,
-    "SF Mono", Menlo, monospace;
+  --font-display:
+    var(--font-geist-sans), "Neue Haas Grotesk Display", "Helvetica Neue", Helvetica,
+    Arial, sans-serif;
+  --font-utility:
+    var(--font-geist-mono), "Helvetica Textbook", ui-monospace, "SF Mono", Menlo,
+    monospace;
 
   --step--1: clamp(0.75rem, 0.73rem + 0.08vw, 0.8125rem);
   --step-0: clamp(0.875rem, 0.85rem + 0.12vw, 0.9375rem);
@@ -62,10 +64,9 @@
   --malvin-travel: 130svh;
   --works-step: 82svh;
 
-  --book-w: min(88vw, 1040px, calc((100svh - 220px) * 1.5));
+  --book-w: min(88vw, 1280px, calc((100svh - 188px) * 1.5));
   --book-ratio: 3 / 2;
-  --page-pad: clamp(18px, 2vw, 40px);
-  --blogs-step: 85svh;
+  --blogs-step: 62svh;
 
   --overlay-pad: clamp(24px, 3.2vw, 56px);
   --overlay-max: 820px;

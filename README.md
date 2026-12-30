@@ -8,7 +8,7 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 
 ## Highlights
 
-- **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page turn and lanyard physics are all written for this site.
+- **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page curl, drawing physics and lanyard are all written for this site.
 - **One engine, six behaviours.** The nav, cards, popups and contact headline run on the same surface, clock and colour tokens as the intro.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
@@ -16,10 +16,12 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **Cards that act out their subject.** WHO I AM fills with sentences that flow around the cursor. WHAT I DO builds a table, a request and the screen it feeds, taken from Tanggap. TECH drops its names as blocks you can push. Each starts from its own printed letters and returns to them, plays once and rests. On touch screens they take turns as they come into view.
 - **Every project leaves in its own way.** In Works the picture breaks into about 6,000 letters, and the same letters rebuild as the next project by way of a shape from its subject: Tanggap shakes, cracks and collapses into rubble, Usahain stacks up as a chart, EatBefore spoils from the edges and is recovered, TetunGo spells two Tetun words, SimaOS is scanned and sorted into grades that grow into the skill tree of ADRIFT. It follows the scroll both ways and settles on a real picture as soon as you stop. The cursor opens the picture to the letters underneath.
 - **A picture writes its own story.** Opening a project turns its picture into ink, and those letters fly out and write the problem, my part and the result. NEXT PROJECT rewrites the page with the letters already on it. The back button closes the sheet.
+- **A notebook where drawing does something.** Every post has the writing on the left and a page to draw on beside it. Your line turns into words from the post and becomes solid: certificates pile up on it until it breaks, a problem rolls along it to its impact, it connects three unrelated things into one idea, and someone runs across it. On the last page you rub out a confident wrong answer. Each page shows itself once, then it is your turn. Works with mouse, pen and touch, and doodles are still there on the next visit.
+- **Paper that bends.** Pages curl around a cylinder with their own light and shadow. Scroll, drag a corner, swipe, use the arrow keys or pick a post from the contents, and the pages flip to it. Every post also has its own address, such as `/blogs/keep-moving`.
 - **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
-- **Readable on any screen.** Below 1024px the notebook switches from a spread to one page at a time.
+- **Readable on any screen.** Type in the notebook follows the size of the book. Below 1024px it shows one page at a time, and a post that is longer than a small page continues on its own.
 - **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Project images arrive as Works comes near, two ahead at most, as AVIF, and are cached permanently.
 - **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro, and the plain photo and cards instead of the portrait.
 
@@ -43,6 +45,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Print | `lib/glyph/print.ts` | Takes one picture apart into letters and puts them together as the next. Used by the projects and the activity photos |
 | Motions | `lib/glyph/motions.ts` | One drawing per project for the letters to pass through, and the order they leave and land in |
 | Surface | `lib/glyph/surface.ts` | Runs a behaviour on any canvas |
+| Book | `lib/book/book.ts` | Turns the scroll, a drag or a jump into cover and page positions |
+| Curl | `lib/book/curl.ts` | Bends a page. `snapshot.ts` draws the live page into a bitmap first |
+| Sketch | `lib/sketch/sketch.ts` | Pencil, eraser, words along a line, ripples and endings, shared by every drawing page |
+| Scenes | `lib/sketch/scenes/` | One file per post, on top of a small position based physics in `world.ts` |
 
 ### Behaviours
 
@@ -68,10 +74,12 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
 - **Pixels over draw calls.** Drawing 6,000 moving letters one by one took 22 ms a frame. Writing them into one pixel buffer and drawing that once takes under 2 ms, shapes included.
 - **Shapes are drawings.** Each shape is a few lines of ordinary canvas drawing. The engine reads where there is ink and sends every letter to the nearest spot, so a new project needs a drawing, not a new animation.
+- **The page is real until it moves.** Notebook pages are ordinary HTML. Only the one in the air is a drawing, made when it leaves and dropped when it lands.
+- **Bend a strip, not a page.** Slicing the whole page into a curve ran at 8 fps on a slow computer. Only the curved strip is sliced now and the flat parts are filled in one go. If frames still take too long, the moving page gets less sharp before it gets less smooth.
 - **Every picture gets its moment.** However fast the scroll, a picture stays whole for at least 420 ms, and projects scrolled past are skipped instead of flickering by.
 - **A list where the stage does not fit.** On very short screens, with reduced motion or without JavaScript, the projects are a plain list with the same content.
 - **Frame rate before detail.** The landscape draws at about 30 fps and widens its columns on slower devices instead of dropping frames.
-- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes. A project without an entry in `lib/glyph/motions.ts` changes with the plain movement. A project image goes in `public/works/`, ideally 1600px wide, and is imported at the top of `lib/works/content.ts`, so a missing file fails the build instead of the page.
+- **Content separate from layout.** Text lives in `lib/*/content.ts`. Adding a project or post needs no component changes. A post without a scene in `lib/sketch/scenes/index.ts` gets a plain page and a pencil. A project without an entry in `lib/glyph/motions.ts` changes with the plain movement. A project image goes in `public/works/`, ideally 1600px wide, and is imported at the top of `lib/works/content.ts`, so a missing file fails the build instead of the page.
 
 ## Run locally
 

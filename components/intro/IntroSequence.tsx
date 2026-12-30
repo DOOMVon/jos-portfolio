@@ -45,7 +45,10 @@ export function IntroSequence({
 
   useIsomorphicLayoutEffect(() => {
     const reduced = prefersReducedMotion();
-    const seen = window.sessionStorage.getItem(SESSION_KEY) === "1";
+    // Whoever follows a link to a section wants that section, not the opening.
+    const seen =
+      window.sessionStorage.getItem(SESSION_KEY) === "1" ||
+      window.location.hash.length > 1;
 
     if (seen) {
       setStatus("done");

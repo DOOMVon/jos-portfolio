@@ -329,6 +329,7 @@ export function Nav() {
       aria-label="Primary"
       ref={barRef}
       data-folded={folded}
+      data-at={active}
     >
       <canvas ref={canvasRef} className="nav__glyphs" aria-hidden="true" />
       <div className="nav__links">

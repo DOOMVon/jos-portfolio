@@ -2,218 +2,150 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrambleText } from "@/components/common/ScrambleText";
-import { createLoop } from "@/lib/glyph/ticker";
-import { PAGES, SPREADS, type Page } from "@/lib/blogs/content";
+import { Book, type Side } from "@/lib/book/book";
+import { numbered, PAGES, POSTS } from "@/lib/blogs/content";
 import { setCount } from "@/lib/header";
 import { inSight, useMediaQuery, useReducedMotion } from "@/lib/media";
-import { BookPage, type StrokeStore } from "./BookPage";
+import type { Tool } from "@/lib/sketch/sketch";
+import { BookPage } from "./BookPage";
 
-const OPEN_SPAN = 0.1;
-const CLOSE_SPAN = 0.1;
-
-const SETTLE_MS = 170;
-
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-function easeInOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
+const SWIPE = 10;
+/** How far from the middle of the edge a corner begins, as a share of the page. */
+const CORNER = 0.34;
 
 export function BlogsSection() {
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<HTMLDivElement>(null);
-  const coverRef = useRef<HTMLDivElement>(null);
-  const leafRef = useRef<HTMLDivElement>(null);
+  const lidRef = useRef<HTMLDivElement>(null);
+  const leafRef = useRef<HTMLCanvasElement>(null);
+  const spreadRef = useRef<HTMLDivElement>(null);
+  const book = useRef<Book | null>(null);
+  const swipe = useRef<{ x: number; y: number; held: boolean; at: number } | null>(
+    null
+  );
 
-  const [spread, setSpread] = useState(0);
-  const [turning, setTurning] = useState(false);
-  const [opened, setOpened] = useState(false);
   const reducedMotion = useReducedMotion();
   const single = useMediaQuery("(max-width: 1023px)");
+  const touch = useMediaQuery("(hover: none)");
 
-  const spreadRef = useRef(0);
-  const turningRef = useRef(false);
-  const openedRef = useRef(false);
-  const readRef = useRef(0);
-  const lastScroll = useRef(0);
-  const lastY = useRef(0);
-  const drawingRef = useRef(false);
+  /** The step in front, and the one that lies still, if any. */
+  const [step, setStep] = useState(0);
+  const [open, setOpen] = useState(-1);
+  /** Pages around this one are kept ready. Pages that only flash by are not. */
+  const [base, setBase] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
 
-  const strokes = useRef<StrokeStore>(new Map()).current;
-
-  const leaves = useMemo(
-    () => (single ? PAGES.filter((page) => page.kind !== "blank") : PAGES),
+  const pages = useMemo(
+    () => (single ? PAGES.filter(({ kind }) => kind !== "intro") : PAGES),
     [single]
   );
-  const steps = single ? leaves.length : SPREADS;
-  const turns = Math.max(1, steps - 1);
-
-  const onDrawStart = useCallback(() => {
-    drawingRef.current = true;
-  }, []);
-
-  const onDrawEnd = useCallback(() => {
-    drawingRef.current = false;
-  }, []);
-
-  // Blocks the wheel rather than hiding overflow, which drops the scrollbar and shifts the book.
-  useEffect(() => {
-    const onWheel = (event: WheelEvent) => {
-      if (event.buttons === 0) drawingRef.current = false;
-      if (drawingRef.current) event.preventDefault();
-    };
-    const release = () => {
-      drawingRef.current = false;
-    };
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("blur", release);
-    return () => {
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("blur", release);
-    };
-  }, []);
+  const per = single ? 1 : 2;
+  /** The post on a step. 0 is the contents. */
+  const post = single ? Math.ceil(step / 2) : step;
+  const stepOf = useCallback(
+    (index: number) => (index < 0 ? 0 : single ? index * 2 + 1 : index + 1),
+    [single]
+  );
 
   useEffect(() => {
-    lastY.current = window.scrollY;
-    lastScroll.current = performance.now();
-    const onScroll = () => {
-      if (Math.abs(window.scrollY - lastY.current) < 2) return;
-      lastY.current = window.scrollY;
-      lastScroll.current = performance.now();
+    const [wrap, stage, el, lid, leaf, spread] = [
+      wrapRef.current,
+      stageRef.current,
+      bookRef.current,
+      lidRef.current,
+      leafRef.current,
+      spreadRef.current,
+    ];
+    if (!wrap || !stage || !el || !lid || !leaf || !spread) return;
+    const made = new Book({ wrap, stage, book: el, lid, leaf }, reducedMotion);
+    book.current = made;
+    made.onRest = (at) => {
+      setOpen(at);
+      if (at >= 0) setBase(at);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    made.onStep = setStep;
+    made.setPages(Array.from(spread.querySelectorAll<HTMLElement>(".bpage")), single);
 
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-
-    let inView = false;
     const io = new IntersectionObserver(
       (entries) => {
-        inView = inSight(entries);
-        if (inView) loop.wake();
-        else loop.sleep();
+        const near = inSight(entries);
+        made.see(near);
+        if (near) setSeen(true);
       },
       { rootMargin: "20% 0px" }
     );
-    let painted = "";
+    io.observe(wrap);
+    const wake = () => made.wake();
+    const observer = new ResizeObserver(() => made.refresh());
+    observer.observe(el);
+    window.addEventListener("scroll", wake, { passive: true });
+    return () => {
+      io.disconnect();
+      observer.disconnect();
+      window.removeEventListener("scroll", wake);
+      made.destroy();
+      book.current = null;
+    };
+  }, [single, reducedMotion]);
 
-    const step = (now: number, dt: number) => {
-      const rect = wrap.getBoundingClientRect();
-      const travel = rect.height - (stageRef.current?.clientHeight ?? window.innerHeight);
-      const p = travel > 0 ? clamp(-rect.top / travel, 0, 1) : 0;
+  const count =
+    post === 0
+      ? `${numbered(POSTS.length - 1)} POSTS`
+      : `${numbered(post - 1)} / ${numbered(POSTS.length - 1)}`;
+  useEffect(() => setCount("blogs", count), [count]);
 
-      const open = clamp(p / OPEN_SPAN, 0, 1);
-      const close = clamp((p - (1 - CLOSE_SPAN)) / CLOSE_SPAN, 0, 1);
-      const coverOpen = easeInOut(open) * (1 - easeInOut(close));
+  const go = useCallback(
+    (index: number) => {
+      setBase(stepOf(index));
+      book.current?.go(stepOf(index));
+    },
+    [stepOf]
+  );
 
-      const readSpan = 1 - OPEN_SPAN - CLOSE_SPAN;
-      const raw = clamp((p - OPEN_SPAN) / readSpan, 0, 1) * turns;
+  const grip = (side: Side) => ({
+    "data-side": side,
+    onPointerMove: (event: React.PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const { top, height } = event.currentTarget.getBoundingClientRect();
+      const from = Math.abs((event.clientY - top) / height - 0.5);
+      book.current?.peek(from > CORNER ? side : null, event.clientY);
+    },
+    onPointerLeave: () => book.current?.peek(null),
+    onPointerDown: (event: React.PointerEvent) => {
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      book.current?.grab(side, event.clientX, event.clientY);
+      swipe.current = { x: 0, y: 0, held: true, at: event.timeStamp };
+    },
+  });
 
-      const settled = now - lastScroll.current > SETTLE_MS;
-      const target = settled ? Math.round(raw) : raw;
-      readRef.current += (target - readRef.current) * (reducedMotion ? 1 : Math.min(1, dt * 9));
-      if (Math.abs(target - readRef.current) < 0.0005) readRef.current = target;
-      const read = readRef.current;
-
-      const frame = `${coverOpen.toFixed(4)}|${read.toFixed(4)}`;
-      if (frame === painted) {
-        if (settled && read === target) loop.sleep();
+  const onMove = (event: React.PointerEvent) => {
+    const from = swipe.current;
+    if (!from) return;
+    const { clientX: x, clientY: y, timeStamp } = event;
+    if (!from.held) {
+      const dx = x - from.x;
+      if (Math.abs(dx) < SWIPE) return;
+      if (Math.abs(dx) < Math.abs(y - from.y) * 1.3) {
+        swipe.current = null;
         return;
       }
-      painted = frame;
-
-      const cover = coverRef.current;
-      if (cover) {
-        cover.style.transform = `rotateY(${-180 * coverOpen}deg)`;
-        cover.style.pointerEvents = coverOpen > 0.5 ? "none" : "auto";
-        cover.style.zIndex = coverOpen > 0.5 ? "1" : "5";
-        cover.style.opacity = single ? String(clamp((0.92 - coverOpen) / 0.4, 0, 1)) : "";
-      }
-
-      const book = bookRef.current;
-      if (book) {
-        book.style.transform = single ? "" : `translateX(${-25 * (1 - coverOpen)}%)`;
-        book.dataset.open = String(coverOpen > 0.98);
-        book.dataset.cover =
-          coverOpen < 0.02 ? "closed" : coverOpen < 0.5 ? "lifting" : "open";
-      }
-      // A ref, because this loop never sees new state.
-      const isOpen = coverOpen > 0.98;
-      if (isOpen !== openedRef.current) {
-        openedRef.current = isOpen;
-        setOpened(isOpen);
-      }
-
-      const s = Math.min(turns, Math.floor(read + 0.0005));
-      const t = clamp(read - s, 0, 1);
-
-      if (s !== spreadRef.current) {
-        spreadRef.current = s;
-        setSpread(s);
-      }
-
-      const isTurning = t > 0.01 && t < 0.99;
-      if (isTurning !== turningRef.current) {
-        turningRef.current = isTurning;
-        setTurning(isTurning);
-      }
-
-      const leaf = leafRef.current;
-      if (leaf) {
-        leaf.style.transform = `rotateY(${-180 * easeInOut(t)}deg)`;
-        leaf.style.opacity = single ? String(clamp((0.92 - easeInOut(t)) / 0.4, 0, 1)) : "";
-      }
-    };
-
-    const loop = createLoop(step);
-    const wake = () => {
-      if (inView) loop.wake();
-    };
-    io.observe(wrap);
-    window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", wake);
-    return () => {
-      window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", wake);
-      loop.sleep();
-      io.disconnect();
-    };
-  }, [turns, reducedMotion, single]);
-
-  const slots = useMemo(() => {
-    const at = (i: number): Page =>
-      i >= 0 && i < leaves.length ? leaves[i] : { kind: "blank", id: `blank-${i}` };
-    if (single) {
-      return {
-        left: at(-1),
-        under: at(spread + 1),
-        leafFront: at(spread),
-        leafBack: at(-2),
-      };
+      const side = dx < 0 ? "right" : "left";
+      from.held = book.current?.grab(side, x, y, 1.9) ?? false;
+      if (!from.held) swipe.current = null;
     }
-    return {
-      left: at(spread * 2),
-      under: at(spread * 2 + 3),
-      leafFront: at(spread * 2 + 1),
-      leafBack: at(spread * 2 + 2),
-    };
-  }, [spread, single, leaves]);
+    book.current?.drag(x, y, (timeStamp - from.at) / 1000);
+    from.at = timeStamp;
+  };
 
-  const drawable = opened && !turning;
-  const count = `${String(Math.min(spread + 1, steps)).padStart(2, "0")} / ${String(
-    steps
-  ).padStart(2, "0")}`;
-  useEffect(() => setCount("blogs", count), [count]);
+  const onDrop = (event: React.PointerEvent) => {
+    const from = swipe.current;
+    if (from?.held) book.current?.drop((event.timeStamp - from.at) / 1000);
+    swipe.current = null;
+  };
 
   return (
     <section
@@ -221,99 +153,110 @@ export function BlogsSection() {
       id="blogs"
       aria-labelledby="blogs-heading"
       ref={wrapRef}
-      style={{ ["--blogs-spreads" as string]: steps }}
+      style={{ ["--posts" as string]: POSTS.length }}
     >
-      <div className="blogs__stage" ref={stageRef}>
+      {POSTS.map(({ id }, i) => (
+        <span
+          key={id}
+          id={`notebook-${id}`}
+          className="blogs__place"
+          style={{ ["--n" as string]: i }}
+        />
+      ))}
+      <div
+        className="blogs__stage"
+        ref={stageRef}
+        onKeyDown={(event) => {
+          const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+          if (by) book.current?.go(step + by);
+        }}
+      >
         <header className="blogs__head">
-          <ScrambleText as="h2" id="blogs-heading" className="blogs__title" text="Blogs" />
           <ScrambleText
-            as="p"
-            className="blogs__index"
-            text={count}
+            as="h2"
+            id="blogs-heading"
+            className="blogs__title"
+            text="Blogs"
           />
+          <p className="blogs__index">{count}</p>
         </header>
 
-        <div className="book" ref={bookRef}>
-          <div className="book__spread">
-            <BookPage
-              key={slots.left.id}
-              page={slots.left}
-              side="left"
-              strokes={strokes}
-              drawable={drawable}
-              onDrawStart={onDrawStart}
-              onDrawEnd={onDrawEnd}
-            />
-
-            <BookPage
-              key={slots.under.id}
-              page={slots.under}
-              side="right"
-              strokes={strokes}
-              drawable={false}
-              onDrawStart={onDrawStart}
-              onDrawEnd={onDrawEnd}
-            />
-
-            <div className="leaf" ref={leafRef}>
-              <div className="leaf__face leaf__face--front">
+        <div
+          className="book"
+          ref={bookRef}
+          data-cover="closed"
+          data-open="false"
+          onPointerDown={(event) => {
+            if (event.pointerType !== "touch" || open < 0) return;
+            const { clientX: x, clientY: y, timeStamp: at } = event;
+            swipe.current = { x, y, held: false, at };
+          }}
+          onPointerMove={onMove}
+          onPointerUp={onDrop}
+          onPointerCancel={onDrop}
+          onLostPointerCapture={onDrop}
+        >
+          <div className="book__spread" ref={spreadRef}>
+            {pages.map((page, i) => {
+              const at = Math.floor(i / per);
+              return (
                 <BookPage
-                  key={slots.leafFront.id}
-                  page={slots.leafFront}
-                  side="right"
-                  strokes={strokes}
-                  drawable={drawable}
-                  onDrawStart={onDrawStart}
-                  onDrawEnd={onDrawEnd}
+                  key={page.id}
+                  page={page}
+                  side={!single && i % 2 === 0 ? "left" : "right"}
+                  near={seen && Math.abs(at - base) <= 1}
+                  live={at === open}
+                  auto={!reducedMotion}
+                  tool={tool}
+                  touch={touch}
+                  onTool={setTool}
+                  onOpen={go}
                 />
-              </div>
-              <div className="leaf__face leaf__face--back">
-                <BookPage
-                  key={slots.leafBack.id}
-                  page={slots.leafBack}
-                  side="left"
-                  strokes={strokes}
-                  drawable={false}
-                  onDrawStart={onDrawStart}
-                  onDrawEnd={onDrawEnd}
-                />
-              </div>
-            </div>
+              );
+            })}
           </div>
+          <canvas className="book__leaf" ref={leafRef} aria-hidden="true" />
+          <div className="book__grip" aria-hidden="true" {...grip("left")} />
+          <div className="book__grip" aria-hidden="true" {...grip("right")} />
 
-          <div className="book__cover" ref={coverRef}>
-            <div className="cover__face cover__face--front">
+          <div className="book__cover" ref={lidRef}>
+            <button
+              type="button"
+              className="cover__face cover__face--front"
+              onClick={() => go(-1)}
+              aria-label="Open the notebook"
+            >
               <span className="cover__mark" aria-hidden="true" />
               <span className="cover__title">BLOGS</span>
               <span className="cover__meta">NOTEBOOK</span>
-            </div>
+            </button>
             <div className="cover__face cover__face--back" />
           </div>
         </div>
 
-        <p className="blogs__hint" aria-hidden="true">
-          HOLD LEFT TO DRAW &middot; HOLD RIGHT TO ERASE
-        </p>
+        <div className="blogs__jump" role="group" aria-label="Pages of the notebook">
+          <button
+            type="button"
+            className="blogs__to"
+            aria-current={post === 0}
+            onClick={() => go(-1)}
+          >
+            CONTENTS
+          </button>
+          {POSTS.map(({ id, title }, i) => (
+            <button
+              key={id}
+              type="button"
+              className="blogs__to"
+              aria-current={post === i + 1}
+              aria-label={`${numbered(i)}, ${title}`}
+              onClick={() => go(i)}
+            >
+              {numbered(i)}
+            </button>
+          ))}
+        </div>
       </div>
-
-      {BLOGS_AS_TEXT}
     </section>
   );
 }
-
-const BLOGS_AS_TEXT = (
-  <ul className="blogs__sr">
-    {PAGES.filter((page) => page.kind === "post").map((page) =>
-      page.kind === "post" ? (
-        <li key={page.id}>
-          <h3>{page.post.title}</h3>
-          <p>
-            {page.post.date} {page.post.category}
-          </p>
-          <p>{page.post.excerpt}</p>
-          {page.post.content?.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
-        </li>
-      ) : null
-    )}
-  </ul>
-);
