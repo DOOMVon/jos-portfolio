@@ -12,7 +12,7 @@ export class Sheet {
   }
 }
 
-/** Paper-coloured light, set through its alpha one pixel at a time. */
+/** Light of one colour, set through its alpha one pixel at a time. */
 export class Bitmap extends Sheet {
   private data = new ImageData(1, 1);
 
@@ -25,12 +25,12 @@ export class Bitmap extends Sheet {
     this.data = new ImageData(width, height);
   }
 
-  flush(): void {
+  flush(colour = paper()): void {
     const { pen, canvas } = this;
     if (!pen) return;
     pen.putImageData(this.data, 0, 0);
     pen.globalCompositeOperation = "source-in";
-    pen.fillStyle = paper();
+    pen.fillStyle = colour;
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.globalCompositeOperation = "source-over";
   }

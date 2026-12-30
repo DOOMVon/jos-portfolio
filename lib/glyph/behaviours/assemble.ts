@@ -87,7 +87,9 @@ export class AssembleBehaviour implements GlyphBehaviour {
     s: GlyphSurface,
     els: HTMLElement[],
     fromRect: { x: number; y: number; w: number; h: number },
-    now: number
+    now: number,
+    /** Letters already on the page to write with, instead of new ones. */
+    origins: Array<{ x: number; y: number }> = []
   ): void {
     const sample = sampleElements(els, s.p.capacity);
     if (sample.count === 0) {
@@ -109,12 +111,13 @@ export class AssembleBehaviour implements GlyphBehaviour {
       p.ty[i] = sample.y[i];
       p.hx[i] = sample.x[i];
       p.hy[i] = sample.y[i];
-      p.x[i] = fromRect.x + p.seed[i] * fromRect.w;
-      p.y[i] = fromRect.y + ((p.seed[i] * 97.13) % 1) * fromRect.h;
+      const origin = origins[Math.floor(p.seed[i] * origins.length)];
+      p.x[i] = origin?.x ?? fromRect.x + p.seed[i] * fromRect.w;
+      p.y[i] = origin?.y ?? fromRect.y + ((p.seed[i] * 97.13) % 1) * fromRect.h;
       p.vx[i] = 0;
       p.vy[i] = 0;
       p.rot[i] = 0;
-      p.alpha[i] = 0;
+      p.alpha[i] = origin ? 1 : 0;
       p.targetAlpha[i] = 1;
       p.scale[i] = 0.3;
       p.glyph[i] = s.atlas ? glyphForDepth(s.atlas, 0.5, Math.random()) : 0;

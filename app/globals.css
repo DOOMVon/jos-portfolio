@@ -705,6 +705,27 @@ body[data-intro="running"] {
   width: min(100%, var(--overlay-max));
 }
 
+.overlay__frame[data-wide="true"] {
+  width: min(100%, var(--overlay-wide));
+}
+
+/* Over the sheet: the letters of the picture before they start writing. */
+.overlay__burst {
+  position: absolute;
+  z-index: 3;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The letters write the title of the next page as well. */
+.overlay__panel[data-turning="true"][data-revealed="false"] .overlay__title {
+  opacity: 0;
+}
+
+.overlay__panel[data-turning="true"][data-revealed="false"] .overlay__content {
+  transition: none;
+}
+
 .overlay__sheet {
   position: absolute;
   inset: 0;
@@ -1079,6 +1100,46 @@ body[data-intro="running"] {
   transition: outline-offset var(--dur-base) var(--ease-out);
 }
 
+.works__names {
+  display: none;
+}
+
+.works__name {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-metadata);
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) linear;
+}
+
+.works__name::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 8px;
+  height: var(--hairline-w);
+  background: var(--fg);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.works__name[aria-current="true"] {
+  color: var(--fg);
+}
+
+.works__name[aria-current="true"]::after {
+  transform: scaleX(1);
+}
+
 .work__image {
   display: block;
   width: 100%;
@@ -1221,27 +1282,111 @@ body[data-intro="running"] {
     background: transparent;
     color: var(--fg);
   }
+  .works__name:hover {
+    color: var(--fg);
+  }
+  .story__next:hover::before {
+    opacity: 1;
+  }
 }
 
 .story {
   display: grid;
-  grid-template-columns: 1fr minmax(0, 40%);
-  gap: calc(var(--grid) * 4);
+  grid-template-columns: 1fr minmax(0, 46%);
+  gap: calc(var(--grid) * 5);
   align-items: start;
   padding-top: calc(var(--grid) * 3.5);
 }
 
 .story__picture {
+  position: relative;
   aspect-ratio: var(--work-ratio);
   border: var(--hairline-w) solid var(--bg);
   will-change: transform;
 }
 
 .story__picture img {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.story__picture[data-printing="waiting"],
+.story__picture[data-printing="true"] img,
+.story__picture img[data-on="false"] {
+  visibility: hidden;
+}
+
+/* Folding back, the picture itself returns to the stage. */
+.overlay__panel[data-closing="true"] .story__picture,
+.overlay__panel[data-closing="true"] .story__picture img[data-on="true"] {
+  visibility: visible;
+}
+
+.overlay__panel[data-closing="true"] .story__print {
+  display: none;
+}
+
+.story__next {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 68px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: var(--hairline-w) solid var(--ink-rule);
+  background: none;
+  color: var(--bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.story__next::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--grid) * -1.5);
+  background: var(--ink-ruling);
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .overlay__frame[data-wide="true"] .overlay__panel {
+    max-height: 88svh;
+    padding-bottom: 0;
+  }
+  /* Always in reach, however long the story is. */
+  .story__next {
+    position: sticky;
+    bottom: 0;
+    margin-top: calc(var(--grid) * -2);
+    background: var(--fg);
+  }
+}
+
+.story__next:focus-visible {
+  outline-color: var(--bg);
+}
+
+.story__next > * {
+  position: relative;
+}
+
+.story__next .story__label {
+  margin: 0;
+}
+
+.story__next-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .story__aside {
@@ -1427,6 +1572,7 @@ body[data-intro="running"] {
 }
 
 /* Reaches past the picture by PRINT.bleed on every side. */
+.story__print,
 .act__print,
 .preview__print {
   position: absolute;
@@ -1483,6 +1629,18 @@ body[data-intro="running"] {
   }
 }
 
+@media (min-width: 768px) and (min-height: 761px),
+  (min-width: 1024px) and (min-height: 560px) {
+  .works__names {
+    position: absolute;
+    bottom: calc(var(--grid) * 2.5);
+    left: var(--margin);
+    right: var(--margin);
+    display: flex;
+    gap: calc(var(--grid) * 4);
+  }
+}
+
 @media (min-width: 1024px) {
   .work {
     grid-template-columns: var(--work-w) minmax(0, 1fr);
@@ -1494,7 +1652,7 @@ body[data-intro="running"] {
 }
 
 /* Same query as SCENE in WorksSection.tsx. */
-@media (((min-width: 1024px) and (min-height: 560px)) or (min-height: 600px)) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+@media (((min-width: 1024px) and (min-height: 560px)) or (min-height: 620px)) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .works__reel {
     height: calc(100svh + (var(--works-count) - 1) * var(--works-step));
   }
@@ -1520,7 +1678,13 @@ body[data-intro="running"] {
     padding: 0;
   }
   .work__picture {
-    width: min(100%, var(--work-fit, 100%));
+    width: min(100%, 640px, calc(var(--work-room) * 5 / 3));
+    height: min(
+      var(--work-room),
+      calc((100vw - var(--margin) * 2) * 3 / 4),
+      480px
+    );
+    aspect-ratio: auto;
   }
   .work[data-waiting="true"] .work__image {
     display: none;
@@ -1542,6 +1706,18 @@ body[data-intro="running"] {
   }
   .work[data-open="true"] .work__title {
     opacity: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .works__stage {
+    --work-room: calc(var(--work-w) * 3 / 4);
+    padding-bottom: calc(var(--grid) * 10);
+  }
+  .work__picture {
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--work-ratio);
   }
 }
 
@@ -1578,9 +1754,10 @@ body[data-intro="running"] {
   }
 }
 
-@media (max-width: 1023px) and (min-height: 600px) {
+/* The height left for the picture. A little is cropped before it gets narrower. */
+@media (max-width: 1023px) {
   .works__stage {
-    --work-fit: min(640px, calc((100svh - 540px) * 4 / 3));
+    --work-room: calc(100svh - 540px);
   }
 }
 
@@ -1592,9 +1769,9 @@ body[data-intro="running"] {
 }
 
 /* A phone with its toolbars showing. The story has the rest. */
-@media (max-width: 1023px) and (min-height: 600px) and (max-height: 760px) {
+@media (max-width: 1023px) and (min-height: 620px) and (max-height: 760px) {
   .works__stage {
-    --work-fit: min(640px, calc((100svh - 415px) * 4 / 3));
+    --work-room: calc(100svh - 415px);
   }
   .work {
     gap: calc(var(--grid) * 2);
@@ -1623,11 +1800,15 @@ body[data-intro="running"] {
   .story__text .story__chapter:last-child {
     margin-bottom: 0;
   }
+  .story__next {
+    order: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .work__picture,
   .preview__frame,
+  .works__name::after,
   .act__sign::after {
     transition: none;
   }

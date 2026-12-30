@@ -180,6 +180,12 @@ export const PRINT = {
   stagger: 0.16,
   /** How wide the letters swing on their way, as a share of the picture. */
   swing: 0.16,
+  /** Head start of the first letters on the last, towards or from a shape. */
+  lag: 0.08,
+  /** The hole the pointer makes: its radius, how fast it closes, and how far letters move. */
+  reach: 104,
+  mend: 1.15,
+  push: 18,
   /** Groups of equal brightness, and columns within one. Letters keep to their own. */
   tones: 14,
   columns: 12,

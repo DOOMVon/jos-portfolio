@@ -4,13 +4,16 @@ import Image from "next/image";
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
+  type Ref,
 } from "react";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { PRINT } from "@/lib/glyph/config";
+import { MOTIONS } from "@/lib/glyph/motions";
 import { isReady, Print } from "@/lib/glyph/print";
 import { createLoop } from "@/lib/glyph/ticker";
 import { inSight } from "@/lib/media";
@@ -21,11 +24,21 @@ import { WorkLinks } from "./WorkLinks";
 const LAST = PROJECTS.length - 1;
 
 /** Share of each step in which the picture stays whole, at either end. */
-const HOLD = 0.2;
+const HOLD = 0.34;
+/** Milliseconds every picture gets to itself, however fast the scroll. */
+const DWELL = 420;
 /** Milliseconds without scrolling before the letters finish on their own. */
-const REST = 140;
-/** Changes per second once they do. */
-const SPEED = 1.35;
+const REST = 120;
+/** Changes per second, at rest and at most. */
+const SPEED = 0.95;
+const TOP_SPEED = 2.6;
+
+export interface ReelHandle {
+  /** Puts a project on the stage. */
+  bring: (index: number) => void;
+  /** What a story needs to grow out of a project. */
+  opening: (index: number) => Opening | null;
+}
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -41,14 +54,16 @@ export function ProjectReel({
   onCurrent,
   onOpen,
   children,
+  ref,
 }: {
   /** One project at a time on a pinned stage. Otherwise they are simply listed. */
   scene: boolean;
   current: number;
-  open: string | null;
+  open: number | null;
   onCurrent: (index: number) => void;
-  onOpen: (opening: Opening) => void;
+  onOpen: (index: number) => void;
   children: ReactNode;
+  ref: Ref<ReelHandle>;
 }) {
   const reelRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -56,7 +71,13 @@ export function ProjectReel({
   const picturesRef = useRef<Array<HTMLDivElement | null>>([]);
   const imagesRef = useRef<Array<HTMLImageElement | null>>([]);
   const printRef = useRef<Print | null>(null);
+  const coveredRef = useRef(false);
+  useEffect(() => {
+    coveredRef.current = open !== null;
+  }, [open]);
   const [near, setNear] = useState(false);
+  /** The furthest picture asked for ahead of its turn. */
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     const reel = reelRef.current;
@@ -82,10 +103,14 @@ export function ProjectReel({
 
     const print = new Print(canvas);
     printRef.current = print;
-    let at = -1;
+    /** The project on the stage, the one it is turning into, and how far along that is. */
+    let base = -1;
+    let goal = -1;
+    let along = 0;
     let shown = -1;
     let scrolled = -1;
     let movedAt = 0;
+    let arrivedAt = 0;
     let inView = false;
 
     const read = () => {
@@ -95,22 +120,22 @@ export function ProjectReel({
     };
 
     const show = () => {
-      const index = clamp(Math.round(at), 0, LAST);
+      const index = along < 0.5 ? base : goal;
       if (index !== shown) {
         shown = index;
         onCurrent(index);
       }
-      const first = Math.floor(at);
+      const first = Math.min(base, goal);
       const from = imagesRef.current[first];
-      const to = imagesRef.current[first + 1];
-      const printing = at !== first && isReady(from) && isReady(to);
-      stage.dataset.printing = String(printing);
-      if (!printing) {
-        print.clear();
-        return;
+      const to = imagesRef.current[Math.max(base, goal)];
+      const printing = along > 0 && isReady(from) && isReady(to);
+      if (String(printing) !== stage.dataset.printing) {
+        stage.dataset.printing = String(printing);
+        if (!printing) print.clear();
       }
-      print.pair(from!, to!);
-      print.draw(at - first);
+      if (!printing) return;
+      print.pair(from!, to!, MOTIONS[PROJECTS[first].id]);
+      print.draw(base < goal ? along : 1 - along);
     };
 
     const loop = createLoop((now, dt) => {
@@ -120,26 +145,45 @@ export function ProjectReel({
         movedAt = now;
       }
       const resting = now - movedAt > REST;
-      const target = resting ? Math.round(position) : held(position);
-      const gap = target - at;
-      const step = Math.max(SPEED, Math.abs(gap) * 7) * dt;
-      at = Math.abs(gap) <= step ? target : at + Math.sign(gap) * step;
+      const wanted = resting ? Math.round(position) : held(position);
+      if (coveredRef.current) {
+        // Behind a story nobody sees the letters.
+        base = goal = Math.round(position);
+        along = 0;
+      }
+      if (along === 0) {
+        // Several projects away, it turns into the last one straight away.
+        const apart = wanted - base;
+        if (now - arrivedAt < DWELL) goal = base;
+        else if (Math.abs(apart) > 1.2) goal = Math.round(wanted);
+        else goal = base + Math.sign(apart);
+      }
+      const target = goal === base ? 0 : clamp((wanted - base) / (goal - base), 0, 1);
+      const gap = target - along;
+      const step = clamp(Math.abs(gap) * 7, SPEED, resting ? SPEED : TOP_SPEED) * dt;
+      along = Math.abs(gap) <= step ? target : along + Math.sign(gap) * step;
+      if (along === 1) {
+        base = goal;
+        along = 0;
+        arrivedAt = now;
+      }
       show();
-      if (resting && at === target) loop.sleep();
+      if (resting && along === 0 && base === Math.round(position)) loop.sleep();
     });
 
     const fit = () => {
       const box = picture.getBoundingClientRect();
-      const base = stage.getBoundingClientRect();
+      const around = stage.getBoundingClientRect();
       const { bleed } = PRINT;
       const w = picture.clientWidth;
       const h = picture.clientHeight;
-      canvas.style.left = `${box.left - base.left + picture.clientLeft - bleed}px`;
-      canvas.style.top = `${box.top - base.top + picture.clientTop - bleed}px`;
+      canvas.style.left = `${box.left - around.left + picture.clientLeft - bleed}px`;
+      canvas.style.top = `${box.top - around.top + picture.clientTop - bleed}px`;
       canvas.style.width = `${w + bleed * 2}px`;
       canvas.style.height = `${h + bleed * 2}px`;
       print.resize(w, h);
-      at = Math.round(read());
+      base = goal = Math.round(read());
+      along = 0;
       show();
     };
     const observer = new ResizeObserver(fit);
@@ -172,27 +216,56 @@ export function ProjectReel({
     (index: number) => {
       const reel = reelRef.current;
       const stage = stageRef.current;
-      if (!scene || index === current || !reel || !stage) return;
+      if (!reel || !stage) return;
+      if (!scene) {
+        const article = picturesRef.current[index]?.parentElement;
+        article?.scrollIntoView({ block: "center", behavior: "instant" });
+        return;
+      }
+      setAsked((had) => Math.max(had, index));
       const top = reel.getBoundingClientRect().top + window.scrollY;
       const travel = reel.offsetHeight - stage.offsetHeight;
       window.scrollTo({ top: top + (travel * index) / LAST, behavior: "instant" });
     },
-    [scene, current]
+    [scene]
   );
 
-  const read = useCallback(
-    (index: number) => {
-      const picture = picturesRef.current[index];
-      if (!picture) return;
-      const article = picture.parentElement!;
-      onOpen({
-        project: PROJECTS[index],
-        picture,
-        article,
-        letters: printedTitle(article, PROJECTS[index].title),
-      });
+  useImperativeHandle(
+    ref,
+    () => ({
+      bring,
+      opening: (index) => {
+        const picture = picturesRef.current[index];
+        const image = imagesRef.current[index];
+        if (!picture || !image) return null;
+        const article = picture.parentElement!;
+        const { title } = PROJECTS[index];
+        return {
+          index,
+          picture,
+          image,
+          article,
+          letters: printedTitle(article, title),
+        };
+      },
+    }),
+    [bring]
+  );
+
+  const touch = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const image = imagesRef.current[current];
+      const box = event.currentTarget;
+      if (!scene || !image || event.pointerType === "touch") return;
+      if (stageRef.current?.dataset.printing === "true") return;
+      const { left, top } = box.getBoundingClientRect();
+      printRef.current?.touch(
+        image,
+        event.clientX - left - box.clientLeft,
+        event.clientY - top - box.clientTop
+      );
     },
-    [onOpen]
+    [scene, current]
   );
 
   return (
@@ -203,6 +276,20 @@ export function ProjectReel({
     >
       <div className="works__stage" ref={stageRef}>
         {children}
+        <nav className="works__names" aria-label="Projects">
+          {PROJECTS.map(({ id, title }, i) => (
+            <button
+              key={id}
+              type="button"
+              className="works__name"
+              aria-current={i === current}
+              onPointerEnter={() => setAsked((had) => Math.max(had, i))}
+              onClick={() => bring(i)}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
         {PROJECTS.map((project, i) => (
           <article
             key={project.id}
@@ -210,10 +297,10 @@ export function ProjectReel({
             aria-labelledby={`work-${project.id}`}
             data-place={i}
             data-current={i === current}
-            data-waiting={!near || i > current + 2}
-            data-open={open === project.id}
+            data-waiting={!near || i > Math.max(current + 2, asked)}
+            data-open={open === i}
             onFocus={(event) => {
-              if (event.target.matches(":focus-visible")) bring(i);
+              if (i !== current && event.target.matches(":focus-visible")) bring(i);
             }}
           >
             <div
@@ -221,7 +308,9 @@ export function ProjectReel({
               ref={(node) => {
                 picturesRef.current[i] = node;
               }}
-              onClick={() => read(i)}
+              onClick={() => onOpen(i)}
+              onPointerMove={touch}
+              onPointerLeave={() => printRef.current?.release()}
             >
               <Image
                 className="work__image"
@@ -266,7 +355,7 @@ export function ProjectReel({
                 </div>
               </dl>
               <div className="work__actions">
-                <button type="button" className="work__open" onClick={() => read(i)}>
+                <button type="button" className="work__open" onClick={() => onOpen(i)}>
                   READ THE STORY
                 </button>
                 <WorkLinks links={project.links} about={project.title} />

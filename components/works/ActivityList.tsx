@@ -88,7 +88,14 @@ function ActivityRow({
   );
 }
 
-export function ActivityList({ reducedMotion }: { reducedMotion: boolean }) {
+export function ActivityList({
+  reducedMotion,
+  onPoint,
+}: {
+  reducedMotion: boolean;
+  /** The item under the pointer or the keyboard, by its place in both lists. */
+  onPoint: (place: number | null) => void;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<PreviewHandle>(null);
   const hover = useMediaQuery("(hover: hover) and (pointer: fine)");
@@ -113,6 +120,7 @@ export function ActivityList({ reducedMotion }: { reducedMotion: boolean }) {
     if (event.pointerType === "touch") return;
     const row = (event.target as Element).closest(".act__row");
     const act = row?.parentElement as HTMLDetailsElement | undefined;
+    onPoint(act ? Number(act.dataset.place) : null);
     if (!act || act.open) previewRef.current?.hide();
     else {
       previewRef.current?.show(
@@ -129,7 +137,17 @@ export function ActivityList({ reducedMotion }: { reducedMotion: boolean }) {
       className="acts"
       ref={rootRef}
       onPointerMove={point}
-      onPointerLeave={() => previewRef.current?.hide()}
+      onPointerLeave={() => {
+        onPoint(null);
+        previewRef.current?.hide();
+      }}
+      onFocus={(event) => {
+        const act = event.target.closest<HTMLElement>(".act");
+        if (act && event.target.matches(":focus-visible")) {
+          onPoint(Number(act.dataset.place));
+        }
+      }}
+      onBlur={() => onPoint(null)}
     >
       <h3 className="acts__heading">Activities</h3>
       <ul className="acts__list">

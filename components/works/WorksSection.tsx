@@ -4,31 +4,36 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrambleText } from "@/components/common/ScrambleText";
 import { setCount } from "@/lib/header";
 import { useMediaQuery, useReducedMotion } from "@/lib/media";
-import { counted } from "@/lib/works/content";
+import { COUNTED_LIST, counted } from "@/lib/works/content";
 import { ActivityList } from "./ActivityList";
-import { ProjectReel } from "./ProjectReel";
+import { ProjectReel, type ReelHandle } from "./ProjectReel";
 import { StorySheet, type Opening } from "./StorySheet";
 
 /** Keep in step with the same query in globals.css. */
 const SCENE =
-  "(((min-width: 1024px) and (min-height: 560px)) or (min-height: 600px)) and (prefers-reduced-motion: no-preference) and (scripting: enabled)";
+  "(((min-width: 1024px) and (min-height: 560px)) or (min-height: 620px)) and (prefers-reduced-motion: no-preference) and (scripting: enabled)";
 
 export function WorksSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const scene = useMediaQuery(SCENE);
   const reducedMotion = useReducedMotion();
   const [current, setCurrent] = useState(0);
-  const [place, setPlace] = useState(0);
+  const [inList, setInList] = useState(false);
+  const [pointed, setPointed] = useState<number | null>(null);
   const [open, setOpen] = useState<Opening | null>(null);
-  const currentRef = useRef(0);
-  /** False once the list has reached the middle of the window. */
-  const inReel = useRef(true);
+  const reelRef = useRef<ReelHandle>(null);
 
-  const onCurrent = useCallback((index: number) => {
-    currentRef.current = index;
-    setCurrent(index);
-    if (inReel.current) setPlace(index);
-  }, []);
+  const onOpen = useCallback(
+    (index: number) => setOpen(reelRef.current?.opening(index) ?? null),
+    []
+  );
+  const onTurn = useCallback(
+    (index: number) => {
+      reelRef.current?.bring(index);
+      onOpen(index);
+    },
+    [onOpen]
+  );
   const onClosed = useCallback(() => setOpen(null), []);
 
   // The number in the header belongs to whatever crosses the middle of the window.
@@ -39,21 +44,25 @@ export function WorksSection() {
       (entries) => {
         for (const { isIntersecting, target } of entries) {
           if (!isIntersecting) continue;
-          const { place: at } = (target as HTMLElement).dataset;
-          inReel.current = !at;
-          setPlace(at ? Number(at) : currentRef.current);
+          const { place } = (target as HTMLElement).dataset;
+          setInList(target.classList.contains("acts"));
+          if (place) setCurrent(Number(place));
         }
       },
       { rootMargin: "-50% 0px -50% 0px" }
     );
     const marks = section.querySelectorAll(
-      scene ? ".works__reel, .act" : ".work, .act"
+      scene ? ".works__reel, .acts" : ".work, .acts"
     );
     marks.forEach((mark) => observer.observe(mark));
     return () => observer.disconnect();
   }, [scene]);
 
-  const count = counted(place);
+  const count = !inList
+    ? counted(current)
+    : pointed === null
+      ? COUNTED_LIST
+      : counted(pointed);
   useEffect(() => setCount("works", count), [count]);
 
   return (
@@ -64,11 +73,12 @@ export function WorksSection() {
       ref={sectionRef}
     >
       <ProjectReel
+        ref={reelRef}
         scene={scene}
         current={current}
-        open={open?.project.id ?? null}
-        onCurrent={onCurrent}
-        onOpen={setOpen}
+        open={open?.index ?? null}
+        onCurrent={setCurrent}
+        onOpen={onOpen}
       >
         <header className="works__head">
           <ScrambleText
@@ -81,10 +91,15 @@ export function WorksSection() {
         </header>
       </ProjectReel>
 
-      <ActivityList reducedMotion={reducedMotion} />
+      <ActivityList reducedMotion={reducedMotion} onPoint={setPointed} />
 
       {open ? (
-        <StorySheet opening={open} reducedMotion={reducedMotion} onClosed={onClosed} />
+        <StorySheet
+          opening={open}
+          onTurn={onTurn}
+          reducedMotion={reducedMotion}
+          onClosed={onClosed}
+        />
       ) : null}
     </section>
   );

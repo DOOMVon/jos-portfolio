@@ -252,6 +252,9 @@ export const ACTIVITIES: Activity[] = [
 const TOTAL = PROJECTS.length + ACTIVITIES.length;
 const two = (n: number) => String(n).padStart(2, "0");
 
+/** Shown while the whole list of activities is in view. */
+export const COUNTED_LIST = `${two(PROJECTS.length + 1)}-${two(TOTAL)} / ${two(TOTAL)}`;
+
 /** The number of an item across both lists, from 0. */
 export const numbered = (index: number): string => two(index + 1);
 export const counted = (index: number): string => `${two(index + 1)} / ${two(TOTAL)}`;
