@@ -325,11 +325,15 @@ body[data-intro="running"] {
     var(--shadow-card);
   font-family: var(--font-utility);
   font-size: var(--step-0);
-  font-weight: 600;
+  font-weight: var(--weight-on-paper);
   line-height: 1.45;
   letter-spacing: 0.02em;
   white-space: nowrap;
   animation: tip-float 3.2s var(--ease-inout) infinite alternate;
+}
+
+.tip[data-shown="false"]:not(:focus-visible) .tip__body {
+  animation-play-state: paused;
 }
 
 @keyframes tip-float {
@@ -2699,6 +2703,13 @@ body[data-intro="running"] {
   display: block;
 }
 
+/* Around a cursor the print comes loose. What is missing here is drawn as letters. */
+.contacts__words[data-loose] {
+  --rest-of-it: radial-gradient(circle var(--loose), transparent 74%, #000);
+  -webkit-mask-image: var(--rest-of-it);
+  mask-image: var(--rest-of-it);
+}
+
 .contacts__copy .calm {
   display: grid;
   gap: clamp(12px, 2.1svh, 20px);
@@ -2766,6 +2777,7 @@ body[data-intro="running"] {
   border-color: var(--fg);
   background: var(--fg);
   color: var(--bg);
+  font-weight: var(--weight-on-paper);
 }
 
 .button:active {
@@ -3154,6 +3166,12 @@ body[data-intro="running"] {
   cursor: default;
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .finale[data-open="true"] .contacts__words span {
+    cursor: grab;
+  }
+}
+
 @media (hover: hover) {
   .button:hover {
     border-color: var(--fg);
@@ -3161,6 +3179,7 @@ body[data-intro="running"] {
   .button--full:hover {
     background: transparent;
     color: var(--fg);
+    font-weight: var(--weight-utility);
   }
   .pass__save:hover {
     background: color-mix(in srgb, var(--fg) 84%, var(--bg));

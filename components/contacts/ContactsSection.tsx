@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
+import { HoldTip, type HoldTipHandle } from "@/components/hero/HoldTip";
 import { WorkLinks } from "@/components/works/WorkLinks";
 import { AVAILABILITY, ENDING, ID_CARD, SOCIALS } from "@/lib/contacts/content";
 import type { Stage } from "@/lib/finale/stage";
@@ -61,6 +62,7 @@ export function ContactsSection() {
   const idRef = useRef<HTMLDivElement>(null);
   const passRef = useRef<HTMLDivElement>(null);
   const photoRef = useRef<HTMLCanvasElement>(null);
+  const tipRef = useRef<HoldTipHandle>(null);
 
   const engine = useRef<Stage | null>(null);
   const press = useRef({ timer: 0, x: 0, y: 0, held: false });
@@ -70,6 +72,8 @@ export function ContactsSection() {
   const [open, setOpen] = useState(true);
   const [sound, setSound] = useState(false);
   const [taken, setTaken] = useState(false);
+  const [over, setOver] = useState(false);
+  const [knows, setKnows] = useState(false);
   const [visit, setVisit] = useState({ date: "", steps: 0 });
 
   useEffect(() => {
@@ -172,7 +176,7 @@ export function ContactsSection() {
     now.timer = 0;
     if (!now.held) return;
     now.held = false;
-    engine.current?.finale?.release(cancelled);
+    if (engine.current?.finale?.release(cancelled)) setKnows(true);
   }, []);
 
   useEffect(() => {
@@ -201,6 +205,7 @@ export function ContactsSection() {
       now.timer = 0;
       if (engine.current?.finale?.begin(now.x, now.y)) {
         now.held = true;
+        setOver(false);
         onHeld?.();
       } else now.timer = window.setTimeout(attempt, 100);
     };
@@ -221,13 +226,23 @@ export function ContactsSection() {
     });
   };
 
-  const move = ({ clientX: x, clientY: y }: React.PointerEvent) => {
+  const move = ({ clientX: x, clientY: y, pointerType }: React.PointerEvent) => {
     const now = press.current;
     if (now.timer && Math.hypot(x - now.x, y - now.y) > SLOP) letGo(true);
     now.x = x;
     now.y = y;
     if (now.held) engine.current?.finale?.aim(x, y);
     else if (!open) engine.current?.wake();
+    else if (pointerType !== "touch" && !dragging.current) {
+      const on = engine.current?.finale?.stir(x, y) ?? false;
+      if (on) tipRef.current?.follow(x, y);
+      setOver(on);
+    }
+  };
+
+  const leave = () => {
+    engine.current?.finale?.leave();
+    setOver(false);
   };
 
   const hold = (event: React.KeyboardEvent) => {
@@ -294,6 +309,7 @@ export function ContactsSection() {
         onPointerMove={move}
         onPointerUp={() => letGo()}
         onPointerCancel={() => letGo(true)}
+        onPointerLeave={leave}
         onContextMenu={(event) => {
           if (press.current.held) event.preventDefault();
         }}
@@ -392,6 +408,14 @@ export function ContactsSection() {
             <span className="finale__name calm">SURABAYA, ID</span>
           </footer>
         </div>
+        {/* For whoever has no cursor, the same is written below. */}
+        <HoldTip
+          ref={tipRef}
+          text="HOLD FOR ANOTHER BOOM"
+          shown={over && !knows}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
       </div>
 
       <div className="finale__mark" id="contacts" ref={markRef} />

@@ -36,6 +36,8 @@
   --tracking-hero: -0.03em;
   --tracking-utility: 0.06em;
   --weight-utility: 500;
+  /* Dark text on paper looks thinner than the same text the other way round. */
+  --weight-on-paper: 600;
 
   --grid: 8px;
   --margin: clamp(20px, 4vw, 56px);

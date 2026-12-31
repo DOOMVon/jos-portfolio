@@ -12,7 +12,8 @@ export interface HoldTipHandle {
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   text: string;
   shown: boolean;
-  anchor: React.RefObject<HTMLElement | null>;
+  /** It rests below the last line of this. Without it, it starts at the cursor. */
+  anchor?: React.RefObject<HTMLElement | null>;
 }
 
 const OFFSET = { x: 22, y: 26 };
@@ -54,7 +55,7 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
 
     const rest = () => {
       const lines = Array.from(
-        anchor.current?.querySelectorAll<HTMLElement>(".hero__line") ?? [],
+        anchor?.current?.querySelectorAll<HTMLElement>(".hero__line") ?? [],
       ).filter((line) => line.offsetHeight > 0);
       const last = lines[lines.length - 1];
       if (!last) return;
@@ -92,6 +93,11 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
         ty =
           (below ? py + OFFSET.y : py - OFFSET.y - el.offsetHeight) - box.top;
         resting = false;
+        if (!anchor && el.dataset.shown === "false") {
+          x = tx;
+          y = ty;
+          vx = vy = 0;
+        }
         loop.wake();
       },
       home: () => {

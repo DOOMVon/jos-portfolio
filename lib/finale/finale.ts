@@ -1,7 +1,7 @@
 import { getAtlas, glyphForDepth, textGlyph, type GlyphAtlas } from "../glyph/atlas";
 import { ATLAS_FONT_PX, HOLD, MAX_DPR } from "../glyph/config";
 import { globeSpot, type Spot } from "../glyph/globe";
-import { easeAlphaStep, springStep } from "../glyph/integrator";
+import { springStep } from "../glyph/integrator";
 import { createParticles, type ParticleBuffer } from "../glyph/particles";
 import { drawParticles } from "../glyph/renderer";
 import { sampleElements, sampleText, type MaskSample } from "../glyph/targets/textMask";
@@ -19,10 +19,11 @@ import { buzz, vibrate, type Sound } from "./sound";
  * hush    half a second of nothing
  * boom    follows the recording, second by second
  * calm    the words are text again and nothing moves
+ * stir    a cursor is on the words, and around it they come loose
  * charge  someone holds the stage: the words become the ball again
  * mend    let go too soon, so the words go back
  */
-type Act = "drift" | "hush" | "boom" | "calm" | "charge" | "mend";
+type Act = "drift" | "hush" | "boom" | "calm" | "stir" | "charge" | "mend";
 
 export interface Parts {
   section: HTMLElement;
@@ -66,6 +67,17 @@ const SPARE = 48;
 /** The sound is switched on down here, in pixels from the bottom. */
 const SWITCH = 80;
 const ABOVE_HEADER = "70";
+/** What drifts goes under the header. What a cursor stirs also goes under its label. */
+const LAYERS: Partial<Record<Act, string>> = { drift: "", stir: "2" };
+/** The size of the letters that stand in for the print. */
+const PRINT = 0.33;
+/** How far around a cursor the words come loose, against the height of a line. */
+const LOOSE = 1.12;
+/** The middle of that, where no print is left. The same share is in globals.css. */
+const CORE = 0.74;
+/** Seconds without a movement before the words rest, even under a cursor. */
+const REST_S = 5;
+const MEND_S = 0.7;
 /** Letters, by the width of the window. */
 const LETTERS = { wide: 3000, medium: 2000, narrow: 1500 } as const;
 const ROWS = 17;
@@ -152,6 +164,13 @@ export class Finale {
   private sy = 0;
   private ball: Ball = { x: 0, y: 0, r: 0 };
   private hand = { x: 0, y: 0 };
+  /** Where the print is gone and the letters are drawn: nowhere, or up to Infinity. */
+  private hole = { x: 0, y: 0, r: 0 };
+  private over = false;
+  private stirred = 0;
+  /** The box around the words, their size, and how far the last letter is from a hold. */
+  private box = { x: 0, y: 0, w: 0, h: 0, line: 0 };
+  private farthest = 0;
   private spot: Spot = { x: 0, y: 0, z: 0 };
   private shown: number[][] = [];
   private spots: Array<Array<{ x: number; y: number }>> = [];
@@ -224,6 +243,7 @@ export class Finale {
     this.parts.header()?.restore();
     this.parts.shaker.style.transform = "";
     this.canvas.style.visibility = "hidden";
+    this.parts.words.removeAttribute("data-loose");
     this.showWords(1);
   }
 
@@ -239,23 +259,55 @@ export class Finale {
   /** Straight to the end, for whoever only wants the links. */
   skip(): void {
     this.pinned = performance.now() + 2500;
-    if (this.act === "calm" || this.act === "charge") return;
+    if (this.act === "calm" || this.act === "stir" || this.act === "charge") return;
     this.parts.sound.hush();
     if (!this.open) this.setOpen(true);
     this.settle();
   }
 
+  /** A cursor is at this point in the window. True while it is on the words. */
+  stir(x: number, y: number): boolean {
+    const { act, box } = this;
+    if (!this.words || !this.inView || (act !== "calm" && act !== "stir")) return false;
+    const at = { x, y: y - this.top };
+    this.over =
+      at.x > box.x && at.x < box.x + box.w && at.y > box.y && at.y < box.y + box.h;
+    if (!this.over) return false;
+    if (act === "calm") {
+      this.turnTo("stir");
+      this.enterWords(0);
+      this.hole = { ...at, r: 0 };
+      this.stirred = 0;
+    }
+    this.hand = at;
+    this.wake();
+    return true;
+  }
+
+  leave(): void {
+    this.over = false;
+  }
+
   /** Someone holds the stage, at a point in the window. */
   begin(x: number, y: number): boolean {
+    const { act, words, p } = this;
     // The words are back a little before the last thunder is over.
-    const back = this.act === "boom" && this.t > this.landed + FADE_S;
-    if ((this.act !== "calm" && !back) || !this.words) return false;
-    this.big = this.whole = false;
-    this.turnTo("charge");
-    this.power = 0;
-    this.enterWords();
+    const back = act === "boom" && this.t > this.landed + FADE_S;
+    if ((act !== "calm" && act !== "stir" && !back) || !words) return false;
     this.hand = { x, y: y - this.top };
     this.ball = { ...this.hand, r: 0 };
+    if (act !== "stir") {
+      this.enterWords(0);
+      this.hole = { ...this.hand, r: 0 };
+    }
+    this.big = this.whole = this.over = false;
+    this.turnTo("charge");
+    this.power = 0;
+    this.farthest = 0;
+    for (let i = 0; i < words.count; i++) {
+      const away = Math.hypot(p.hx[i] - this.hand.x, p.hy[i] - this.hand.y);
+      if (away > this.farthest) this.farthest = away;
+    }
     this.wake();
     return true;
   }
@@ -264,14 +316,17 @@ export class Finale {
     this.hand = { x, y: y - this.top };
   }
 
-  release(cancelled: boolean): void {
-    if (this.act !== "charge") return;
+  /** True if it goes off. */
+  release(cancelled: boolean): boolean {
+    if (this.act !== "charge") return false;
     if (cancelled || this.power < HOLD.minCharge) {
+      this.farthest = Math.min(this.hole.r, this.farthest / CORE);
       this.turnTo("mend");
       this.parts.sound.hush();
-      return;
+      return false;
     }
     this.hush();
+    return true;
   }
 
   // ---------------------------------------------------------------- layout
@@ -279,6 +334,7 @@ export class Finale {
   private lay(): void {
     const { canvas, parts, p } = this;
     this.stale = false;
+    if (this.act === "stir") this.settle();
     // Everything is measured where it belongs, not where it was pulled to.
     this.shake(0, 0);
     for (const letter of parts.lines.flat()) letter.style.transform = "";
@@ -320,6 +376,15 @@ export class Finale {
     );
 
     const box = parts.stage.getBoundingClientRect();
+    const print = parts.words.getBoundingClientRect();
+    const right = this.words.x.reduce((most, x) => Math.max(most, x), 0);
+    this.box = {
+      x: print.left,
+      y: print.top - box.top,
+      w: right - print.left,
+      h: print.height,
+      line: print.height / parts.words.childElementCount,
+    };
     this.spots = parts.lines.map((letters) =>
       letters.map((letter) => {
         const { left, top, width, height } = letter.getBoundingClientRect();
@@ -451,7 +516,11 @@ export class Finale {
     this.act = act;
     this.t = 0;
     this.since = performance.now();
-    this.canvas.style.zIndex = act === "drift" ? "" : ABOVE_HEADER;
+    this.canvas.style.zIndex = LAYERS[act] ?? ABOVE_HEADER;
+    if (act === "calm" || act === "drift") {
+      this.hole.r = 0;
+      this.parts.words.removeAttribute("data-loose");
+    }
   }
 
   private setOpen(open: boolean, after = SOON_S): void {
@@ -461,6 +530,33 @@ export class Finale {
 
   private showWords(share: number): void {
     this.parts.words.style.setProperty("--words", share.toFixed(3));
+  }
+
+  /** Takes the print away in a circle, or all of it. The letters are drawn there. */
+  private loosen(x: number, y: number, r: number): void {
+    const { words } = this.parts;
+    const partly = r >= 1 && r < Infinity;
+    this.hole = { x, y, r };
+    this.showWords(r === Infinity ? 0 : 1);
+    words.toggleAttribute("data-loose", partly);
+    if (!partly) return;
+    const [left, top] = [x - this.box.x, y - this.box.y].map((v) => v.toFixed(1));
+    words.style.setProperty("--loose", `${r.toFixed(1)}px at ${left}px ${top}px`);
+  }
+
+  /** How little print is left where a letter belongs: 1 is none. */
+  private looseness(i: number): number {
+    const { p, hole } = this;
+    if (i >= (this.words?.count ?? 0) || hole.r < 1) return 0;
+    const d = Math.hypot(p.hx[i] - hole.x, p.hy[i] - hole.y) / hole.r;
+    return 1 - clamp((d - CORE) / (1 - CORE));
+  }
+
+  /** Comes at once, because the print is gone at once, and leaves softly. */
+  private show(i: number, alpha: number, dt: number): void {
+    const { p } = this;
+    const soft = alpha > p.alpha[i] ? 1 : Math.min(1, dt * 10);
+    p.alpha[i] += (alpha - p.alpha[i]) * soft;
   }
 
   /** Puts everything where it belongs without playing it. */
@@ -473,8 +569,8 @@ export class Finale {
     this.showWords(this.open ? 1 : 0);
   }
 
-  /** The letters stand exactly where the words are printed. */
-  private enterWords(): void {
+  /** The letters stand exactly where the words are printed, in place of the print or not. */
+  private enterWords(shown = 1): void {
     const { p, words, atlas } = this;
     if (!words || !atlas) return;
     p.count = this.n;
@@ -483,14 +579,14 @@ export class Finale {
       p.hx[i] = p.x[i] = p.tx[i] = there ? words.x[i] : this.w / 2;
       p.hy[i] = p.y[i] = p.ty[i] = there ? words.y[i] : this.h / 2;
       p.vx[i] = p.vy[i] = p.rot[i] = p.vrot[i] = 0;
-      p.alpha[i] = there ? 1 : 0;
+      p.alpha[i] = there ? shown : 0;
       p.targetAlpha[i] = there ? 1 : 0;
-      p.scale[i] = 0.33;
+      p.scale[i] = PRINT;
       p.hit[i] = 0;
       p.depth[i] = 0.3 + p.seed[i] * 0.5;
       p.glyph[i] = glyphForDepth(atlas, p.depth[i], p.seed[i]);
     }
-    this.showWords(0);
+    this.showWords(1 - shown);
   }
 
   private comeApart(): void {
@@ -506,6 +602,7 @@ export class Finale {
     const { sound } = this.parts;
     this.turnTo("hush");
     if (this.whole) this.power = 1;
+    else this.loosen(this.ball.x, this.ball.y, Infinity);
     sound.hush();
     sound.boom(this.power, this.pause);
     vibrate(0);
@@ -607,10 +704,10 @@ export class Finale {
       this.idle = 0;
     } else this.idle += dt;
 
-    if (this.act === "calm") {
+    if (this.act === "calm" || this.act === "stir") {
       if (at > ENOUGH) this.pinned = 0;
       if (at < APART && this.pinned < now) this.comeApart();
-      else {
+      else if (this.act === "calm") {
         this.canvas.style.visibility = "hidden";
         this.loop.sleep();
         return;
@@ -625,6 +722,7 @@ export class Finale {
     this.canvas.style.visibility = "visible";
     if (this.act === "drift") this.drift(dt, at);
     else if (this.act === "hush") this.hold(dt);
+    else if (this.act === "stir") this.fidget(dt);
     else if (this.act === "charge") this.charge(dt);
     else if (this.act === "mend") this.mend(dt);
     else this.boom(dt);
@@ -754,6 +852,13 @@ export class Finale {
     for (let i = 0; i < p.count; i++) p.rot[i] *= left;
   }
 
+  private straighten(dt: number): void {
+    const { p } = this;
+    const soon = Math.min(1, dt * 7);
+    this.untwist(dt);
+    for (let i = 0; i < p.count; i++) p.scale[i] += (PRINT - p.scale[i]) * soon;
+  }
+
   private reword(every: number): void {
     const { p, atlas, clock } = this;
     if (!atlas) return;
@@ -853,11 +958,12 @@ export class Finale {
     this.spin += dt * (0.9 + power * 4);
     const jitter = power * power * 6 * loud;
     const { words } = this;
+    // The print goes as the pull arrives, a moment before a letter has to move.
+    const pulled = HOLD.gatherSpeed * this.t;
+    const r = pulled > this.farthest ? Infinity : pulled / CORE;
+    this.loosen(ball.x, ball.y, Math.max(this.hole.r, r));
     for (let i = 0; i < this.n; i++) {
-      if (!words || i >= words.count) {
-        p.targetAlpha[i] = 0;
-        continue;
-      }
+      if (!words || i >= words.count) continue;
       const reach = Math.hypot(p.hx[i] - ball.x, p.hy[i] - ball.y) / HOLD.gatherSpeed;
       const k = smooth((this.t - reach) / HOLD.gatherTime);
       globeSpot(i, words.count, this.spin, ball.r, this.spot);
@@ -867,10 +973,10 @@ export class Finale {
         mix(p.hx[i], ball.x + this.spot.x, k) + (Math.random() - 0.5) * jitter,
         mix(p.hy[i], ball.y + this.spot.y, k) + (Math.random() - 0.5) * jitter
       );
-      p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
+      this.show(i, this.looseness(i) * mix(1, 0.1 + 0.9 * front * front, k), dt);
     }
     springStep(p, dt, 95, 19.5);
-    easeAlphaStep(p, dt, 10);
+    this.straighten(dt);
     this.reword(500 - power * 380);
     parts.sound.rumble(power);
     this.tremor(power * power * power * 0.26 * loud);
@@ -882,16 +988,55 @@ export class Finale {
     }
   }
 
+  /** The letters go home, and the print closes behind them, the furthest first. */
   private mend(dt: number): void {
-    const { p } = this;
-    for (let i = 0; i < this.n; i++) this.goTo(i, p.hx[i], p.hy[i]);
-    if (this.words) {
-      for (let i = 0; i < this.n; i++) p.targetAlpha[i] = i < this.words.count ? 1 : 0;
+    const { p, hole } = this;
+    const r = this.farthest * (1 - smooth(this.t / MEND_S));
+    this.loosen(hole.x, hole.y, r);
+    for (let i = 0; i < this.n; i++) {
+      this.goTo(i, p.hx[i], p.hy[i]);
+      this.show(i, this.looseness(i), dt);
     }
     this.shake(0, 0);
+    this.straighten(dt);
     springStep(p, dt, 120, 22);
-    easeAlphaStep(p, dt, 10);
-    this.finish(0.62);
+    if (r > 0) return;
+    this.parts.header()?.restore();
+    this.turnTo("calm");
+  }
+
+  /** Under a cursor the letters lean over to it, as they will when it holds them. */
+  private fidget(dt: number): void {
+    const { p, hand, hole, box, clock } = this;
+    const awake = this.over && this.idle < REST_S;
+    this.stirred +=
+      ((awake ? 1 : 0) - this.stirred) * Math.min(1, dt * (awake ? 8 : 5));
+    const follow = Math.min(1, dt * 18);
+    this.loosen(
+      mix(hole.x, hand.x, follow),
+      mix(hole.y, hand.y, follow),
+      box.line * LOOSE * this.stirred
+    );
+    const { x, y, r } = this.hole;
+    for (let i = 0; i < this.n; i++) {
+      const dx = x - p.hx[i];
+      const dy = y - p.hy[i];
+      // At the edge a letter keeps its place, or the words could not be read.
+      const near = r < 1 ? 0 : smooth(1 - Math.hypot(dx, dy) / r);
+      const pull = near * 0.78;
+      const sway = Math.sin(clock / 260 + p.seed[i] * 40) * 5 * near;
+      this.goTo(
+        i,
+        p.hx[i] + (dx - dy * 0.55) * pull + sway,
+        p.hy[i] + (dy + dx * 0.55) * pull + sway * (p.seed[i] - 0.5)
+      );
+      p.rot[i] = (p.seed[i] - 0.5) * 1.8 * near;
+      p.scale[i] = PRINT + near * 0.17;
+      this.show(i, this.looseness(i), dt);
+    }
+    springStep(p, dt, 150, 19);
+    this.reword(120);
+    if (!awake && this.stirred < 0.01) this.turnTo("calm");
   }
 
   private boom(dt: number): void {
@@ -939,7 +1084,7 @@ export class Finale {
       p.vy[i] += ((ty - p.y[i]) * k - p.vy[i] * c) * dt;
       p.x[i] += p.vx[i] * dt;
       p.y[i] += p.vy[i] * dt;
-      const size = p.hit[i] === KNOCKED ? p.u[i] : towering ? this.bigScale : 0.33;
+      const size = p.hit[i] === KNOCKED ? p.u[i] : towering ? this.bigScale : PRINT;
       p.scale[i] += (size - p.scale[i]) * Math.min(1, dt * 7);
       p.alpha[i] += (p.targetAlpha[i] - p.alpha[i]) * Math.min(1, dt * 7);
       p.rot[i] *= Math.pow(0.0015, dt);
@@ -985,8 +1130,7 @@ export class Finale {
     this.showWords(share);
     const { p } = this;
     for (let i = 0; i < p.count; i++) p.alpha[i] = Math.min(p.alpha[i], 1 - share);
-    if (share < 1 || (this.act === "boom" && boomAt(this.t) * this.power > 0.03))
-      return;
+    if (share < 1 || boomAt(this.t) * this.power > 0.03) return;
     this.shake(0, 0);
     this.parts.header()?.restore();
     this.turnTo("calm");
