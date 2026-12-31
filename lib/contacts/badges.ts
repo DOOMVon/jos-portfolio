@@ -170,8 +170,9 @@ export class Badges {
       rig.hx = place.left - box.left + place.width / 2;
       rig.hy = place.top - box.top + SLOT_MM * rig.unit;
       rig.ax = rig.hx;
+      // Next to the words they hang from above the window, below them from the page.
       const from = row.top - box.top;
-      rig.ay = from < box.height * 0.2 ? -60 : from;
+      rig.ay = from < window.innerHeight / 2 ? -60 : from;
       const long = HOOK_MM * rig.unit;
       const strap = Math.max(30, rig.hy - long - rig.ay);
       rig.rest.fill(strap / (NODES - 1));

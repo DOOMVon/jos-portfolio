@@ -1,5 +1,6 @@
 import { Sheet } from "../glyph/sheet";
 import { snapshot } from "../book/snapshot";
+import { savedLines } from "../sketch/store";
 import { ink, mono, paper, token } from "../theme";
 
 const SLIPS = ["IDEA", "TANGGAP", "KEEP MOVING", "USAHAIN"];
@@ -8,8 +9,11 @@ const MAX_DPR = 1.5;
 const ROOM = 26;
 const FRAME = 5;
 const PAGES = 3;
-/** How far something floats around its place, in pixels. */
+/** How far something floats around its place, in pixels, and how far it turns. */
 const DRIFT = 13;
+const SWAY = 0.07;
+/** The height of the header, in pixels. */
+const HEAD = 78;
 /** The share of its way that a page spends sliding out from under the cover. */
 const SLIDE = 0.36;
 /** How far that is, in pages. A little more than one, so it is clear of the cover. */
@@ -21,11 +25,20 @@ export interface Ball {
   r: number;
 }
 
-/** Kept clear for reading, on both sides of the stage. */
+/** A place on the stage where nothing may float, in pixels. */
 export interface Quiet {
-  width: number;
+  left: number;
+  right: number;
   top: number;
   bottom: number;
+}
+
+/** Something on the page that a keepsake can be made of. */
+interface Source {
+  name: string;
+  /** Different as soon as the keepsake would look different. */
+  look: string;
+  make: () => Keepsake;
 }
 
 interface Keepsake {
@@ -75,43 +88,71 @@ export const smooth = (v: number) => {
 export class Keepsakes {
   items: Keepsake[] = [];
   private flying = false;
+  private made = new Map<string, { look: string; item: Keepsake }>();
 
   /** Uses what the page has already loaded, so nothing is downloaded twice. */
-  gather(w: number): void {
+  private sources(w: number): Source[] {
     const wide = w < 640 ? 104 : clamp(w * 0.12, 136, 300);
-    const items: Keepsake[] = [];
-    const seen = new Set<string>();
+    const sources = new Map<string, Source>();
+    const add = (name: string, make: () => Keepsake, ...looks: number[]) => {
+      if (!sources.has(name)) {
+        sources.set(name, { name, look: [w, ...looks].join(), make });
+      }
+    };
 
-    const pages = Array.from(document.querySelectorAll<HTMLElement>(".bpage"))
+    Array.from(document.querySelectorAll<HTMLElement>(".bpage"))
       .filter((page) => page.querySelector("[data-content]") && page.offsetWidth > 0)
-      .slice(-PAGES);
-    for (const page of pages) {
-      const box = page.getBoundingClientRect();
-      const width = wide * 0.92;
-      const height = (width * box.height) / box.width;
-      const drawn = new Sheet();
-      snapshot(page, drawn, (width * MAX_DPR) / box.width);
-      const item = this.framed(drawn.canvas, width, height, 0);
-      item.book = page.closest<HTMLElement>(".book");
-      item.pageW = box.width;
-      item.large = new Sheet();
-      snapshot(page, item.large, Math.min(MAX_DPR, window.devicePixelRatio));
-      items.push(item);
-    }
-
+      .slice(-PAGES)
+      .forEach((page) => {
+        const { offsetWidth, offsetHeight, dataset } = page;
+        const id = dataset.page ?? "";
+        // What a visitor drew on it goes along, once the drawing is there.
+        const ready = (page.querySelector("canvas")?.width ?? 0) > 1;
+        const drawn = ready ? savedLines(id).flat().length : 0;
+        add(id, () => this.page(page, wide), offsetWidth, offsetHeight, drawn);
+      });
     for (const image of document.querySelectorAll<HTMLImageElement>(
       "img[data-keepsake]"
     )) {
-      const key = image.dataset.keepsake ?? "";
-      if (!image.complete || image.naturalWidth === 0 || seen.has(key)) continue;
-      seen.add(key);
+      if (!image.complete || image.naturalWidth === 0) continue;
       const ratio = image.naturalHeight / image.naturalWidth;
       const width = ratio > 1 ? wide * 0.74 : wide;
-      items.push(this.framed(image, width, width * ratio, FRAME));
+      add(`picture ${image.dataset.keepsake}`, () =>
+        this.framed(image, width, width * ratio, FRAME)
+      );
     }
+    for (const text of SLIPS) {
+      add(`word ${text}`, () => this.slip(text, clamp(w * 0.0112, 13, 26)));
+    }
+    return Array.from(sources.values());
+  }
 
-    for (const text of SLIPS) items.push(this.slip(text, clamp(w * 0.0112, 13, 26)));
-    this.items = items;
+  /** Makes one that is still missing. False once there is nothing left to make. */
+  prepare(w: number): boolean {
+    const { made } = this;
+    const next = this.sources(w).find(
+      ({ name, look }) => made.get(name)?.look !== look
+    );
+    if (next) made.set(next.name, { look: next.look, item: next.make() });
+    return next !== undefined;
+  }
+
+  gather(w: number): void {
+    while (this.prepare(w));
+    this.items = this.sources(w).flatMap(({ name }) => this.made.get(name)?.item ?? []);
+  }
+
+  private page(page: HTMLElement, wide: number): Keepsake {
+    const box = page.getBoundingClientRect();
+    const width = wide * 0.92;
+    const drawn = new Sheet();
+    snapshot(page, drawn, (width * MAX_DPR) / box.width);
+    const item = this.framed(drawn.canvas, width, (width * box.height) / box.width, 0);
+    item.book = page.closest<HTMLElement>(".book");
+    item.pageW = box.width;
+    item.large = new Sheet();
+    snapshot(page, item.large, Math.min(MAX_DPR, window.devicePixelRatio));
+    return item;
   }
 
   private blank(w: number, h: number): Sheet {
@@ -193,25 +234,46 @@ export class Keepsakes {
     };
   }
 
-  /** Spreads them around the ball. `quiet` is where the sentences stand. */
-  place(w: number, h: number, ball: Ball, quiet: Quiet): void {
+  /** Spreads them around the ball. The first quiet place is for the first sentence. */
+  place(w: number, h: number, ball: Ball, quiet: Quiet[]): void {
     this.flying = false;
-    const { items } = this;
-    const narrow = quiet.width > w * 0.6;
-    items.forEach((item, i) => {
+    const narrow = quiet[0].right > w * 0.6;
+    this.items.forEach((item, i) => {
       const a = i * 2.39996 + 0.9;
       const far = 0.66 + 0.34 * ((i * 0.618) % 1);
-      let x = ball.x + Math.cos(a) * w * 0.44 * far;
-      let y = ball.y + Math.sin(a) * h * 0.38 * far;
-      x = clamp(x, item.w * 0.4, w - item.w * 0.4);
-      const beside =
-        narrow || x < quiet.width + item.w * 0.6 || x > w - quiet.width - item.w * 0.6;
-      const over = quiet.top - item.h * 0.56 - DRIFT;
-      const under = quiet.bottom + item.h * 0.56 + DRIFT;
-      if (beside && y > over && y < under) y = narrow || y > ball.y ? under : over;
-      item.hx = x;
-      item.hy = clamp(y, 104 + item.h / 2, h * 0.88);
       item.tilt = (item.seed - 0.5) * 0.5;
+      // Half of the room it takes up, with all its moving about.
+      const lean = Math.abs(item.tilt) + SWAY;
+      const [c, s] = [Math.cos(lean), Math.sin(lean)];
+      const wide = (item.w * c + item.h * s) / 2 + DRIFT;
+      const high = (item.h * c + item.w * s) / 2 + DRIFT;
+      const first = item.w * 0.4;
+      const top = HEAD + high;
+      const low = Math.max(top, h * 0.88);
+      let x = clamp(ball.x + Math.cos(a) * w * 0.44 * far, first, w - first);
+      let y = clamp(ball.y + Math.sin(a) * h * 0.38 * far, top, low);
+      for (const q of quiet) {
+        const free =
+          x + wide <= q.left ||
+          x - wide >= q.right ||
+          y + high <= q.top ||
+          y - high >= q.bottom;
+        if (free) continue;
+        const [nearest] = [
+          { x, y: q.top - high },
+          { x, y: q.bottom + high },
+          { x: q.right + wide, y },
+          { x: q.left - wide, y },
+        ]
+          .filter(
+            (to) => to.x >= first && to.x <= w - first && to.y >= top && to.y <= low
+          )
+          .map((to) => ({ ...to, way: Math.abs(to.x - x) + Math.abs(to.y - y) }))
+          .sort((one, other) => one.way - other.way);
+        if (nearest) ({ x, y } = nearest);
+      }
+      item.hx = x;
+      item.hy = y;
       item.fromX = Math.cos(a) * w * 0.7;
       item.fromY = h * (0.35 + 0.4 * item.seed);
       item.enters = item.book ? 0.02 + i * 0.12 : 0.2 + 0.35 * ((i * 0.382) % 1);
@@ -230,7 +292,7 @@ export class Keepsakes {
       const { seed } = item;
       let x = item.hx + Math.sin(time * 0.42 + seed * 20) * DRIFT;
       let y = item.hy + Math.cos(time * 0.33 + seed * 31) * DRIFT * 0.85;
-      let turn = item.tilt + Math.sin(time * 0.27 + seed * 9) * 0.07;
+      let turn = item.tilt + Math.sin(time * 0.27 + seed * 9) * SWAY;
       let size = 1;
       let alpha = 1;
 

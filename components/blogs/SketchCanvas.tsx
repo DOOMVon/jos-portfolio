@@ -56,21 +56,25 @@ export function SketchCanvas({
       sketchRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     };
     const observer = new ResizeObserver(fit);
-    void Promise.all([import("@/lib/sketch/scenes"), document.fonts.ready]).then(
-      ([{ createSketch }]) => {
-        if (cancelled) return;
-        if (!sketchRef.current) {
-          const sketch = createSketch(canvas, scene);
-          sketchRef.current = sketch;
-          fit();
-          sketch.load(savedLines(page));
-          sketch.onKeep = (lines) => saveLines(page, lines);
-        }
+    const start = async () => {
+      const [{ createSketch }] = await Promise.all([
+        import("@/lib/sketch/scenes"),
+        document.fonts.ready,
+      ]);
+      if (cancelled) return;
+      if (!sketchRef.current) {
+        const sketch = createSketch(canvas, scene);
+        sketchRef.current = sketch;
         fit();
-        sketchRef.current.setLive(state.current.live, state.current.auto);
-        observer.observe(canvas);
+        sketch.load(savedLines(page));
+        sketch.onKeep = (lines) => saveLines(page, lines);
       }
-    );
+      fit();
+      sketchRef.current.setLive(state.current.live, state.current.auto);
+      observer.observe(canvas);
+    };
+    // Without a connection there is no pencil, but the page can still be read.
+    start().catch(() => {});
     return () => {
       cancelled = true;
       observer.disconnect();

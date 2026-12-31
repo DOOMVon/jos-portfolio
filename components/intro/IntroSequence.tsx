@@ -21,6 +21,23 @@ const useIsomorphicLayoutEffect =
 type Status = "pending" | "running" | "reduced" | "done";
 type Mount = "intro" | "idle" | "none";
 
+/** Whoever blocks cookies blocks this too, and simply gets the opening every time. */
+function introSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberIntro(): void {
+  try {
+    window.sessionStorage.setItem(SESSION_KEY, "1");
+  } catch {
+    // See above.
+  }
+}
+
 export function IntroSequence({
   nav,
   landing,
@@ -47,9 +64,7 @@ export function IntroSequence({
   useIsomorphicLayoutEffect(() => {
     const reduced = prefersReducedMotion();
     // Whoever follows a link to a section wants that section, not the opening.
-    const seen =
-      window.sessionStorage.getItem(SESSION_KEY) === "1" ||
-      window.location.hash.length > 1;
+    const seen = introSeen() || window.location.hash.length > 1;
 
     if (seen) {
       setStatus("done");
@@ -69,7 +84,7 @@ export function IntroSequence({
     const id = window.setTimeout(() => {
       setRevealed(true);
       setStatus("done");
-      window.sessionStorage.setItem(SESSION_KEY, "1");
+      rememberIntro();
     }, 420);
     return () => window.clearTimeout(id);
   }, [status]);
@@ -97,7 +112,7 @@ export function IntroSequence({
         if (next === "reveal") setRevealed(true);
         if (next === "idle") {
           setStatus("done");
-          window.sessionStorage.setItem(SESSION_KEY, "1");
+          rememberIntro();
         }
       },
     });

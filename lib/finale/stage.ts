@@ -29,6 +29,7 @@ export class Stage {
   private io: IntersectionObserver;
   private sizes: ResizeObserver;
   private taken = false;
+  private chore = 0;
 
   constructor(
     private parts: StageParts,
@@ -46,13 +47,18 @@ export class Stage {
     }
 
     const standing = still || direct || mark.getBoundingClientRect().top < ARRIVED;
-    let laid = false;
+    let near = false;
+    let met = false;
+    let stale = true;
     this.io = new IntersectionObserver(
       (entries) => {
-        const near = inSight(entries);
-        if (near && !laid) {
-          laid = true;
+        near = inSight(entries);
+        if (near && stale) {
+          stale = false;
           this.rack.lay();
+        }
+        if (near && !met) {
+          met = true;
           void this.rack.load();
           if (standing) {
             events.onOpen(true);
@@ -66,15 +72,23 @@ export class Stage {
     );
     this.io.observe(section);
     this.sizes = new ResizeObserver(() => {
-      if (!laid) return;
-      this.rack.lay();
+      stale = !near;
+      if (near) this.rack.lay();
       this.finale?.resize();
+      window.clearTimeout(this.chore);
+      this.chore = window.setTimeout(this.tidy, 300);
     });
     const row = badges[0]?.place.parentElement;
     for (const box of [mark, stage, row]) if (box) this.sizes.observe(box);
     if (!standing) this.finale?.arm();
     else if (direct) this.finale?.skip();
+    this.tidy();
   }
+
+  /** The pictures are made one at a time, long before anyone sees them. */
+  private tidy = (): void => {
+    if (this.finale?.prepare()) this.chore = window.setTimeout(this.tidy, 90);
+  };
 
   private build(sound: Sound): Finale {
     const { parts, events, rack } = this;
@@ -96,6 +110,7 @@ export class Stage {
   }
 
   destroy(): void {
+    window.clearTimeout(this.chore);
     this.io.disconnect();
     this.sizes.disconnect();
     window.removeEventListener("scroll", this.wake);

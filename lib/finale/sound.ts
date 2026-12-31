@@ -69,7 +69,7 @@ export class Sound {
     }
     if (!on) {
       this.hush();
-      navigator.vibrate?.(0);
+      vibrate(0);
       return;
     }
     if (!this.ctx) {
@@ -187,7 +187,14 @@ export class Sound {
   };
 }
 
-/** Only some phones have a motor that a page may use. The others ignore this. */
-export function buzz(power: number): void {
-  navigator.vibrate?.(pulses(power));
+/**
+ * Only some phones have a motor that a page may use, and only after a first tap.
+ * Before that, asking for it just fills the console with warnings.
+ */
+export function vibrate(pattern: number | number[]): void {
+  if (navigator.userActivation?.hasBeenActive === false) return;
+  navigator.vibrate?.(pattern);
 }
+
+/** The boom, in the hand. */
+export const buzz = (power: number): void => vibrate(pulses(power));

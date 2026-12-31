@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostSketch } from "@/components/blogs/PostSketch";
 import { PostText } from "@/components/blogs/PostText";
-import { ScrambleText } from "@/components/common/ScrambleText";
 import { numbered, POSTS } from "@/lib/blogs/content";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -63,9 +62,7 @@ export default async function PostPage({ params }: Props) {
         <PostSketch key={post.id} post={post} />
         <Link className="post__next" href={`/blogs/${next.id}`}>
           <span className="bpage__meta">NEXT POST</span>
-          <span className="post__next-title">
-            <ScrambleText text={next.title} />
-          </span>
+          <span className="post__next-title">{next.title}</span>
         </Link>
       </article>
     </main>

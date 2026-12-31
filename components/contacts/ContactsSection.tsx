@@ -191,25 +191,34 @@ export function ContactsSection() {
     };
   }, [letGo, still]);
 
+  /** Takes hold after a moment. While the last boom is still going, it tries again. */
+  const grasp = (x: number, y: number, after: number, onHeld?: () => void) => {
+    const now = press.current;
+    now.x = x;
+    now.y = y;
+    window.clearTimeout(now.timer);
+    const attempt = () => {
+      now.timer = 0;
+      if (engine.current?.finale?.begin(now.x, now.y)) {
+        now.held = true;
+        onHeld?.();
+      } else now.timer = window.setTimeout(attempt, 100);
+    };
+    now.timer = window.setTimeout(attempt, after);
+  };
+
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
     const { clientX: x, clientY: y, pointerId, target, currentTarget, button } = event;
     if (still || !open || button !== 0) return;
     if ((target as Element).closest("a, button, [data-part=body], .mail__address"))
       return;
-    const now = press.current;
-    now.x = x;
-    now.y = y;
-    window.clearTimeout(now.timer);
-    now.timer = window.setTimeout(() => {
-      now.timer = 0;
-      if (!engine.current?.finale?.begin(now.x, now.y)) return;
-      now.held = true;
+    grasp(x, y, HOLD.delay, () => {
       try {
         currentTarget.setPointerCapture(pointerId);
       } catch {
         letGo(true);
       }
-    }, HOLD.delay);
+    });
   };
 
   const move = ({ clientX: x, clientY: y }: React.PointerEvent) => {
@@ -227,9 +236,7 @@ export function ContactsSection() {
     if (event.repeat) return;
     const box = wordsRef.current?.getBoundingClientRect();
     if (!box) return;
-    const x = box.left + box.width / 2;
-    press.current.held =
-      engine.current?.finale?.begin(x, box.top + box.height / 2) ?? false;
+    grasp(box.left + box.width / 2, box.top + box.height / 2, 0);
   };
 
   // ---------------------------------------------------------------- the cards

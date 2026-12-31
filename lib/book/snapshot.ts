@@ -1,8 +1,19 @@
-import type { Sheet } from "../glyph/sheet";
+import { Sheet } from "../glyph/sheet";
 import { ink, paper } from "../theme";
 
 /** How dark the paper gets towards the spine. As in .bpage::after. */
 const SPINE = [0.16, 0.085, 0.04, 0.012, 0];
+/** How a post that is too long ends: lines from the lower edge, and how visible they are. */
+const ENDING = [
+  [0, 0],
+  [0.5, 0.12],
+  [1.2, 0.5],
+  [1.9, 0.88],
+  [2.4, 1],
+];
+const FADED = 2.4;
+
+let veil: Sheet | null = null;
 
 /** Draws a page of the notebook as it stands, so it can be bent. */
 export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
@@ -17,9 +28,10 @@ export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
 
   const rules = page.querySelector<HTMLElement>("[data-rules]");
   const content = page.querySelector<HTMLElement>("[data-content]");
+  let step = 0;
   if (rules && content) {
     const style = getComputedStyle(content);
-    const step = parseFloat(style.lineHeight);
+    step = parseFloat(style.lineHeight);
     const first = rules.getBoundingClientRect().top - top;
     const offset = step * 0.5 + parseFloat(style.fontSize) * 0.375;
     pen.fillStyle = ink();
@@ -47,10 +59,19 @@ export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
   pen.fillRect(0, 0, w * 0.09, h);
   pen.restore();
 
-  pen.textBaseline = "alphabetic";
+  // Text that fades out needs a sheet of its own, or the paper would fade with it.
+  const long = page.querySelector<HTMLElement>('[data-over="true"] > .bpage__text');
+  const apart = long ? (veil ??= new Sheet()) : null;
+  apart?.resize(sheet.canvas.width, sheet.canvas.height);
+  apart?.pen?.setTransform(scale, 0, 0, scale, 0, 0);
+  apart?.pen?.clearRect(0, 0, w, h);
+
   const range = document.createRange();
   for (const el of page.querySelectorAll<HTMLElement>("*")) {
     if (el instanceof HTMLCanvasElement) continue;
+    const pen = (long?.contains(el) && apart?.pen) || sheet.pen;
+    if (!pen) continue;
+    pen.textBaseline = "alphabetic";
     const style = getComputedStyle(el);
     const line = parseFloat(style.borderTopWidth);
     if (line > 0 && style.borderTopStyle === "solid") {
@@ -98,8 +119,9 @@ export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
         for (let i = 0; i < word.length; i++) {
           range.setStart(node, index + i);
           range.setEnd(node, index + i + 1);
-          const rects = range.getClientRects();
-          const box: DOMRect | undefined = rects[rects.length - 1];
+          // The hyphen at the end of a line is reported with the letter on either side.
+          const [first, next] = range.getClientRects();
+          const box: DOMRect | undefined = next?.top > first?.top ? next : first;
           if (!box) continue;
           const y = box.top - top + box.height * rise;
           if (last && box.top > last.top + 2 && word[i - 1] !== "-") {
@@ -111,4 +133,16 @@ export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
       }
     }
   }
+
+  if (!long || !apart?.pen) return;
+  const end = long.getBoundingClientRect().bottom - top;
+  const fade = apart.pen.createLinearGradient(0, end, 0, end - step * FADED);
+  for (const [line, seen] of ENDING) {
+    fade.addColorStop(line / FADED, `rgb(0 0 0 / ${seen})`);
+  }
+  apart.pen.globalCompositeOperation = "destination-in";
+  apart.pen.fillStyle = fade;
+  apart.pen.fillRect(0, 0, w, h);
+  apart.pen.globalCompositeOperation = "source-over";
+  pen.drawImage(apart.canvas, 0, 0, w, h);
 }

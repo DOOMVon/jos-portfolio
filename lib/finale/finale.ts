@@ -12,7 +12,7 @@ import { ink, mono, paper, token } from "../theme";
 import { did } from "../visit";
 import { clamp, Keepsakes, mix, smooth, type Ball, type Quiet } from "./keepsakes";
 import { boomAt, rollAt } from "./score";
-import { buzz, type Sound } from "./sound";
+import { buzz, vibrate, type Sound } from "./sound";
 
 /**
  * drift   pieces of the whole site float in, and scrolling pulls them into a ball
@@ -52,14 +52,20 @@ const APART = 0.86;
 const FILL_S = 0.85;
 /** Floating stops after this many seconds without a visitor moving. */
 const PATIENCE_S = 6;
-/** Slower than this, in seconds a frame, and it goes on with fewer letters. */
-const SLOW_S = 1 / 34;
+/**
+ * Slower than this, in seconds a frame, and it goes on with fewer letters. A phone that
+ * saves power draws 30 frames a second, and fewer letters would not change that.
+ */
+const SLOW_S = 1 / 27;
 const FEWEST = 0.45;
 /** This much of the scroll is the end, because not everyone reaches the last pixel. */
 const ENOUGH = 0.98;
 /** The tightest spring gets shaky with longer steps than this. */
 const FINE_S = 1 / 50;
 const SPARE = 48;
+/** The sound is switched on down here, in pixels from the bottom. */
+const SWITCH = 80;
+const ABOVE_HEADER = "70";
 /** Letters, by the width of the window. */
 const LETTERS = { wide: 3000, medium: 2000, narrow: 1500 } as const;
 const ROWS = 17;
@@ -130,6 +136,8 @@ export class Finale {
   private pinned = 0;
   private near = 0;
   private inView = false;
+  /** Measured for another size of window, or not yet. */
+  private stale = true;
   private fresh = true;
   /** What this machine can handle: how sharp, and how many of the letters. */
   private sharp = MAX_DPR;
@@ -149,7 +157,7 @@ export class Finale {
   private spots: Array<Array<{ x: number; y: number }>> = [];
   /** Whose turn it is to be taken: the letter closest to the ball goes first. */
   private turns: number[][] = [];
-  private quiet: Quiet = { width: 0, top: 0, bottom: 0 };
+  private quiet: Quiet[] = [];
 
   /** The stage shows its words, links and cards. The cards land `after` seconds. */
   onOpen: (open: boolean, after: number) => void = () => {};
@@ -185,12 +193,16 @@ export class Finale {
     this.setOpen(false);
   }
 
+  /** Makes one of the things that drift in. False once all of them are ready. */
+  prepare(): boolean {
+    return this.keepsakes.prepare(this.parts.mark.offsetWidth);
+  }
+
   see(inView: boolean): void {
     if (inView === this.inView) return;
     this.inView = inView;
     if (inView) {
-      if (!this.atlas) this.lay();
-      else if (this.act === "drift") this.keepsakes.gather(this.w);
+      if (this.stale) this.lay();
       if (this.act === "drift") this.place();
       this.wake();
       return;
@@ -211,11 +223,14 @@ export class Finale {
     this.loop.sleep();
     this.parts.header()?.restore();
     this.parts.shaker.style.transform = "";
+    this.canvas.style.visibility = "hidden";
+    this.showWords(1);
   }
 
   /** The window changed size. */
   resize(): void {
-    if (!this.atlas) return;
+    this.stale = true;
+    if (!this.inView) return;
     this.lay();
     if (this.act === "drift") this.place();
     this.wake();
@@ -232,7 +247,9 @@ export class Finale {
 
   /** Someone holds the stage, at a point in the window. */
   begin(x: number, y: number): boolean {
-    if (this.act !== "calm" || !this.words) return false;
+    // The words are back a little before the last thunder is over.
+    const back = this.act === "boom" && this.t > this.landed + FADE_S;
+    if ((this.act !== "calm" && !back) || !this.words) return false;
     this.big = this.whole = false;
     this.turnTo("charge");
     this.power = 0;
@@ -261,6 +278,10 @@ export class Finale {
 
   private lay(): void {
     const { canvas, parts, p } = this;
+    this.stale = false;
+    // Everything is measured where it belongs, not where it was pulled to.
+    this.shake(0, 0);
+    for (const letter of parts.lines.flat()) letter.style.transform = "";
     const w = parts.mark.offsetWidth;
     const h = parts.mark.offsetHeight;
     this.w = w;
@@ -312,19 +333,24 @@ export class Finale {
       const sorted = [...far].sort((a, b) => a - b);
       return far.map((v) => sorted.indexOf(v));
     });
-    const [first] = parts.lines;
-    const size = first[0]?.offsetHeight ?? 0;
-    const [across, down] = [
-      this.spots[0].map(({ x }) => x),
-      this.spots[0].map(({ y }) => y),
-    ];
-    this.quiet = {
-      width: Math.max(...across) + size * 0.5,
-      top: Math.min(...down) - size * 0.6,
-      bottom: Math.max(...down) + size * 0.6,
-    };
+    const size = parts.lines[0][0]?.offsetHeight ?? 0;
+    this.quiet = this.spots.map((line) => {
+      const across = line.map(({ x }) => x);
+      const down = line.map(({ y }) => y);
+      return {
+        left: Math.min(...across) - size * 0.5,
+        right: Math.max(...across) + size * 0.5,
+        top: Math.min(...down) - size * 0.6,
+        bottom: Math.max(...down) + size * 0.6,
+      };
+    });
+    this.quiet.push({
+      left: w / 2 - 120,
+      right: w / 2 + 120,
+      top: h - SWITCH,
+      bottom: h,
+    });
     this.shown = parts.lines.map((letters) => letters.map(() => -1));
-    this.keepsakes.gather(w);
   }
 
   private onStage(sample: MaskSample): MaskSample {
@@ -344,6 +370,7 @@ export class Finale {
   private place(): void {
     const { p, w, h, n } = this;
     this.rest();
+    this.keepsakes.gather(w);
     this.keepsakes.place(w, h, this.ball, this.quiet);
     const { items } = this.keepsakes;
     const share = items.length > 0 ? 0.36 : 0;
@@ -424,6 +451,7 @@ export class Finale {
     this.act = act;
     this.t = 0;
     this.since = performance.now();
+    this.canvas.style.zIndex = act === "drift" ? "" : ABOVE_HEADER;
   }
 
   private setOpen(open: boolean, after = SOON_S): void {
@@ -467,7 +495,6 @@ export class Finale {
 
   private comeApart(): void {
     this.enterWords();
-    this.keepsakes.gather(this.w);
     this.place();
     this.fresh = false;
     this.turnTo("drift");
@@ -481,7 +508,7 @@ export class Finale {
     if (this.whole) this.power = 1;
     sound.hush();
     sound.boom(this.power, this.pause);
-    navigator.vibrate?.(0);
+    vibrate(0);
     this.shake(0, 0);
   }
 
@@ -787,7 +814,7 @@ export class Finale {
     if (charge < 0.2 || loud < 0.58 - charge * 0.2) return;
     if (this.clock - this.lastPulse < 110 - charge * 50) return;
     this.lastPulse = this.clock;
-    navigator.vibrate?.(Math.round(8 + charge * 24 * loud));
+    vibrate(Math.round(8 + charge * 24 * loud));
   }
 
   private hold(dt: number): void {
