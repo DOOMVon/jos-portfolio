@@ -4,6 +4,10 @@ import type { ParticleBuffer } from "./particles";
 
 export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
 
+/** The share of a tile that letters reach. The empty rest is never drawn. */
+const INK_W = 0.5;
+const INK_H = 0.75;
+
 export function drawParticles(
   ctx: CanvasRenderingContext2D,
   atlas: GlyphAtlas,
@@ -11,6 +15,10 @@ export function drawParticles(
 ): void {
   const cell = atlas.cell;
   const cols = atlas.cols;
+  const inkW = cell * INK_W;
+  const inkH = cell * INK_H;
+  const left = (cell - inkW) / 2;
+  const top = (cell - inkH) / 2;
   const base = ctx.getTransform();
   let turned = false;
 
@@ -19,10 +27,10 @@ export function drawParticles(
     if (a <= 0.008) continue;
 
     const g = p.glyph[i];
-    const sx = (g % cols) * cell;
-    const sy = ((g / cols) | 0) * cell;
-    const size = BASE_SIZE * p.scale[i];
-    const half = size / 2;
+    const sx = (g % cols) * cell + left;
+    const sy = ((g / cols) | 0) * cell + top;
+    const w = BASE_SIZE * p.scale[i] * INK_W;
+    const h = BASE_SIZE * p.scale[i] * INK_H;
 
     ctx.globalAlpha = a > 1 ? 1 : a;
 
@@ -32,7 +40,7 @@ export function drawParticles(
       const cos = Math.cos(rot) * base.a;
       const sin = Math.sin(rot) * base.a;
       ctx.setTransform(cos, sin, -sin, cos, p.x[i] * base.a + base.e, p.y[i] * base.a + base.f);
-      ctx.drawImage(atlas.canvas, sx, sy, cell, cell, -half, -half, size, size);
+      ctx.drawImage(atlas.canvas, sx, sy, inkW, inkH, -w / 2, -h / 2, w, h);
       turned = true;
     } else {
       if (turned) {
@@ -43,12 +51,12 @@ export function drawParticles(
         atlas.canvas,
         sx,
         sy,
-        cell,
-        cell,
-        p.x[i] - half,
-        p.y[i] - half,
-        size,
-        size
+        inkW,
+        inkH,
+        p.x[i] - w / 2,
+        p.y[i] - h / 2,
+        w,
+        h
       );
     }
   }

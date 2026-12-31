@@ -36,10 +36,7 @@ export function useScramble(text: string) {
         }
         const resolveAt = (i / len) * STAGGER;
         const local = (t - resolveAt) / (1 - STAGGER);
-        out +=
-          local >= 1
-            ? ch
-            : NOISE[(Math.random() * NOISE.length) | 0];
+        out += local >= 1 ? ch : NOISE[(Math.random() * NOISE.length) | 0];
       }
 
       el.textContent = out;
@@ -53,12 +50,13 @@ export function useScramble(text: string) {
     stop.current = subscribe(tick);
   }, [tick]);
 
+  // A new text also ends the scramble of the old one.
   useEffect(
     () => () => {
       stop.current?.();
       stop.current = null;
     },
-    []
+    [text]
   );
 
   return { ref, start };

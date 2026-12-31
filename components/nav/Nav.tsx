@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 import { DecodeBehaviour } from "@/lib/glyph/behaviours/decode";
+import { printedLetters, spots } from "@/lib/glyph/spots";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { sampleElements, type MaskSample } from "@/lib/glyph/targets/textMask";
 import { createLoop } from "@/lib/glyph/ticker";
@@ -68,7 +63,11 @@ function NavItem({
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       }}
     >
-      <span ref={ref as React.RefObject<HTMLSpanElement>} data-glyph-target data-nav-label>
+      <span
+        ref={ref as React.RefObject<HTMLSpanElement>}
+        data-glyph-target
+        data-nav-label
+      >
         {label}
       </span>
     </a>
@@ -88,7 +87,7 @@ export function Nav() {
   const stringRef = useRef<NavStringHandle>(null);
   const foldRef = useRef<Fold | null>(null);
   const tapRef = useRef<(open: boolean) => void>(() => {});
-  const { header } = useGlyph();
+  const { header, finale } = useGlyph();
   const reducedMotion = useReducedMotion();
   const [active, setActive] = useState<string>("top");
   const [wanted, setWanted] = useState(false);
@@ -97,21 +96,27 @@ export function Nav() {
   const heading = useRef<string | null>(null);
 
   useEffect(() => {
+    const places = new Map<Element, string>();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { isIntersecting, target } of entries) {
-          if (!isIntersecting) continue;
-          located.current = target.id;
-          if (heading.current && heading.current !== target.id) continue;
+          const id = places.get(target);
+          if (!isIntersecting || !id) continue;
+          located.current = id;
+          if (heading.current && heading.current !== id) continue;
           heading.current = null;
-          setActive(target.id);
+          setActive(id);
         }
       },
       { rootMargin: "-50% 0px -50% 0px" }
     );
     for (const { target } of ITEMS) {
-      const section = document.getElementById(target);
-      if (section) observer.observe(section);
+      const place = document.getElementById(target);
+      if (!place) continue;
+      // A link may lead to a spot inside its section.
+      const section = place.closest("section") ?? place;
+      places.set(section, target);
+      observer.observe(section);
     }
 
     const settle = () => {
@@ -130,11 +135,15 @@ export function Nav() {
   }, []);
 
   /** Marks the link right away. `settle` corrects it if the scroll is interrupted. */
-  const go = useCallback((target: string) => {
-    if (target !== located.current) heading.current = target;
-    setActive(target);
-    tapRef.current(false);
-  }, []);
+  const go = useCallback(
+    (target: string) => {
+      if (target !== located.current) heading.current = target;
+      if (target === "contacts") finale.current?.skip();
+      setActive(target);
+      tapRef.current(false);
+    },
+    [finale]
+  );
 
   const folded = active !== "top" && !wanted;
   const foldedRef = useRef(folded);
@@ -289,26 +298,20 @@ export function Nav() {
   useEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const labels = Array.from(
-      bar.querySelectorAll<HTMLElement>("[data-nav-label]")
-    );
+    const labels = Array.from(bar.querySelectorAll<HTMLElement>("[data-nav-label]"));
     header.current = {
       line: () => (foldedRef.current ? null : (stringRef.current?.y() ?? null)),
       letters: () => {
-        const size = parseFloat(getComputedStyle(labels[0]).fontSize);
-        return labels.flatMap((label, n) => {
-          // Monospaced, so one box per word places every letter.
-          const box = label.getBoundingClientRect();
-          const word = ITEMS[n].label;
-          const step = box.width / word.length;
-          return Array.from(word, (char, i) => ({
-            char,
-            size,
-            x: box.left + step * i + size * 0.3,
-            y: box.top + box.height / 2,
-          }));
-        });
+        const words = foldedRef.current
+          ? Array.from(bar.querySelectorAll<HTMLElement>("[data-nav-title]")).map(
+              (node) => ({ node, text: node.textContent ?? "" })
+            )
+          : labels.map((node, i) => ({ node, text: ITEMS[i].label as string }));
+        return words.flatMap(({ node, text }) =>
+          printedLetters(spots(node, text, 0, 0))
+        );
       },
+      pull: (x, speed) => stringRef.current?.strike(x, speed),
       knock: (x, power) => {
         bar.setAttribute("data-knocked", "");
         stringRef.current?.strike(x, -900 - power * 900);

@@ -11,6 +11,7 @@ export function PhotoBlock({ ref }: { ref: Ref<HTMLElement> }) {
         className="block__photo"
         sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 30vw"
         draggable={false}
+        data-keepsake="portrait"
       />
     </figure>
   );

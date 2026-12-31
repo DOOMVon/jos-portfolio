@@ -36,7 +36,7 @@ const person = {
   "@type": "Person",
   name: "Malvin Jonathan",
   url: "https://jos-portfolio.vercel.app",
-  sameAs: SOCIALS.filter((s) => s.href.startsWith("https://")).map((s) => s.href),
+  sameAs: SOCIALS.map(({ href }) => href),
 };
 
 export default function RootLayout({

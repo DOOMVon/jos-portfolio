@@ -7,11 +7,14 @@ export interface Letter {
   size: number;
 }
 
-/** What the landing can do to the header. */
+/** What the landing and the finale can do to the header. */
 export interface HeaderHandle {
   /** Height of the line in the viewport, or null while the links are folded away. */
   line: () => number | null;
+  /** Every letter that is showing. */
   letters: () => Letter[];
+  /** Bends the line. Negative speed is upwards. */
+  pull: (x: number, speed: number) => void;
   knock: (x: number, power: number) => void;
   shake: (x: number, power: number) => void;
   restore: () => void;

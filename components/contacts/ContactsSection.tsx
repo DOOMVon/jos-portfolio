@@ -1,143 +1,394 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { UpdraftBehaviour } from "@/lib/glyph/behaviours/updraft";
-import { GlyphSurface } from "@/lib/glyph/surface";
-import { ContactLanyard } from "./ContactLanyard";
-import { SocialLinks } from "./SocialLinks";
-import { AVAILABILITY } from "@/lib/contacts/content";
-import { useReducedMotion } from "@/lib/media";
-import { paper } from "@/lib/theme";
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGlyph } from "@/components/glyph/GlyphContext";
+import { WorkLinks } from "@/components/works/WorkLinks";
+import { AVAILABILITY, ENDING, ID_CARD, SOCIALS } from "@/lib/contacts/content";
+import type { Stage } from "@/lib/finale/stage";
+import { HOLD } from "@/lib/glyph/config";
+import { inSight, useReducedMotion } from "@/lib/media";
+import { readSteps } from "@/lib/sketch/steps";
+import { useTally } from "@/lib/visit";
+import cardDark from "@/public/badge/card-dark.webp";
+import cardLight from "@/public/badge/card-light.webp";
+import hookDark from "@/public/badge/hook-dark.webp";
+import hookLight from "@/public/badge/hook-light.webp";
+import weaveDark from "@/public/badge/weave-dark.webp";
+import weaveLight from "@/public/badge/weave-light.webp";
+import { Badge } from "./Badge";
+import { Barcode } from "./Barcode";
+import { EmailButtons } from "./EmailButtons";
+import { SoundSwitch } from "./SoundSwitch";
+import { VisitorPass } from "./VisitorPass";
+
+/** A finger that moves further than this is scrolling. */
+const SLOP = 9;
+const STRAPS = [
+  { cloth: weaveLight.src, print: weaveDark.src, text: ID_CARD.strap },
+  { cloth: weaveDark.src, print: weaveLight.src, text: "VISITOR" },
+];
+
+const today = () =>
+  new Date()
+    .toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    .toUpperCase();
+
+function Sentence({ rows, side }: { rows: readonly string[]; side: "hear" | "seek" }) {
+  return (
+    <p className={`finale__line finale__line--${side}`} data-line aria-hidden="true">
+      {rows.map((row) => (
+        <span key={row}>
+          {Array.from(row, (char, i) => (char === " " ? " " : <i key={i}>{char}</i>))}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 export function ContactsSection() {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const headlineRef = useRef<HTMLHeadingElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const surfaceRef = useRef<GlyphSurface | null>(null);
-  const draftRef = useRef<UpdraftBehaviour | null>(null);
+  const { header, finale } = useGlyph();
+  const still = useReducedMotion();
+  const tally = useTally();
 
-  const reducedMotion = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const shakerRef = useRef<HTMLDivElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
+  const wordsRef = useRef<HTMLHeadingElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cordsRef = useRef<HTMLCanvasElement>(null);
+  const idRef = useRef<HTMLDivElement>(null);
+  const passRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLCanvasElement>(null);
+
+  const engine = useRef<Stage | null>(null);
+  const press = useRef({ timer: 0, x: 0, y: 0, held: false });
+  const dragging = useRef(false);
+
+  const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [sound, setSound] = useState(false);
+  const [taken, setTaken] = useState(false);
+  const [visit, setVisit] = useState({ date: "", steps: 0 });
 
   useEffect(() => {
-    if (reducedMotion) return;
-    const canvas = canvasRef.current;
-    const stage = stageRef.current;
-    const headline = headlineRef.current;
-    if (!canvas || !stage || !headline) return;
+    const [section, stage, shaker, mark, words, canvas, cords] = [
+      sectionRef.current,
+      stageRef.current,
+      shakerRef.current,
+      markRef.current,
+      wordsRef.current,
+      canvasRef.current,
+      cordsRef.current,
+    ];
+    if (!section || !stage || !shaker || !mark || !words || !canvas || !cords) return;
 
-    const surface = new GlyphSurface(canvas, { capacity: 1200, color: paper() });
-    const draft = new UpdraftBehaviour();
-
-    draft.source = () =>
-      Array.from(headline.querySelectorAll<HTMLElement>("[data-glyph-line]"));
-    draft.origin = () => {
-      const r = canvas.getBoundingClientRect();
-      return { x: r.left, y: r.top };
+    let gone = false;
+    let asked = false;
+    let direct = false;
+    const start = async () => {
+      if (asked) return;
+      asked = true;
+      const [{ Stage }] = await Promise.all([
+        import("@/lib/finale/stage"),
+        document.fonts.ready,
+      ]);
+      if (gone) return;
+      const badges = [idRef.current, passRef.current].flatMap((place, n) => {
+        const part = (name: string) =>
+          place?.querySelector<HTMLElement>(`[data-part="${name}"]`);
+        const [body, back, hook, gloss] = ["body", "back", "hook", "gloss"].map(part);
+        return place && body && back && hook && gloss
+          ? [{ place, body, back, hook, gloss, strap: STRAPS[n] }]
+          : [];
+      });
+      const lines = Array.from(stage.querySelectorAll("[data-line]"), (line) =>
+        Array.from(line.querySelectorAll<HTMLElement>("i"))
+      );
+      engine.current = new Stage(
+        {
+          section,
+          stage,
+          shaker,
+          mark,
+          words,
+          lines,
+          canvas,
+          cords,
+          badges,
+          header: () => header.current,
+          photo: () => photoRef.current,
+        },
+        {
+          onOpen: (on) => {
+            setOpen(on);
+            if (on) setVisit({ date: today(), steps: readSteps() });
+          },
+          onSound: setSound,
+          onPhoto: () => setTaken(true),
+        },
+        still,
+        direct
+      );
+      setReady(true);
     };
+    // Without it the end of the page still stands there, finished.
+    const load = () => void start().catch(() => (asked = false));
 
-    surface.mount();
-    surface.setBehaviour(draft);
-    surfaceRef.current = surface;
-    draftRef.current = draft;
-
-    const observer = new ResizeObserver(() => draft.invalidate());
-    observer.observe(headline);
+    const skip = () => {
+      direct = true;
+      if (engine.current) engine.current.finale?.skip();
+      else load();
+    };
+    const onHash = () => {
+      if (window.location.hash === "#contacts") skip();
+    };
+    finale.current = { skip };
+    window.addEventListener("hashchange", onHash);
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (inSight(entries)) load();
+      },
+      { rootMargin: "500% 0px" }
+    );
+    near.observe(section);
 
     return () => {
-      observer.disconnect();
-      surface.destroy();
-      surfaceRef.current = null;
-      draftRef.current = null;
+      gone = true;
+      near.disconnect();
+      window.removeEventListener("hashchange", onHash);
+      finale.current = null;
+      engine.current?.destroy();
+      engine.current = null;
     };
-  }, [reducedMotion]);
+  }, [finale, header, still]);
 
-  const enter = useCallback(() => {
-    const s = surfaceRef.current;
-    const d = draftRef.current;
-    if (!s || !d) return;
-    d.enter();
-    s.run();
+  // ---------------------------------------------------------------- holding the stage
+
+  const letGo = useCallback((cancelled = false) => {
+    const now = press.current;
+    window.clearTimeout(now.timer);
+    now.timer = 0;
+    if (!now.held) return;
+    now.held = false;
+    engine.current?.finale?.release(cancelled);
   }, []);
 
-  const leave = useCallback(() => {
-    draftRef.current?.leave();
-    surfaceRef.current?.pointer(-9999, -9999, false);
-  }, []);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || still) return;
+    const onTouchMove = (event: TouchEvent) => {
+      if (press.current.held && event.cancelable) event.preventDefault();
+    };
+    const onBlur = () => letGo(true);
+    stage.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("blur", onBlur);
+    return () => {
+      stage.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("blur", onBlur);
+      window.clearTimeout(press.current.timer);
+    };
+  }, [letGo, still]);
 
-  const move = useCallback((event: React.PointerEvent) => {
-    const s = surfaceRef.current;
-    const canvas = canvasRef.current;
-    if (!s || !canvas) return;
-    const r = canvas.getBoundingClientRect();
-    s.pointer(event.clientX - r.left, event.clientY - r.top, true);
-  }, []);
-
-  const rupture = useCallback(() => {
-    const s = surfaceRef.current;
-    const d = draftRef.current;
-    const headline = headlineRef.current;
-    if (!s || !d || !headline) return;
-
-    d.rupture(performance.now());
-    s.run();
-
-    let idleFrames = 0;
-    const follow = () => {
-      headline.style.setProperty("--rupture", String(d.ruptureProgress));
-      idleFrames = d.ruptureProgress <= 0 ? idleFrames + 1 : 0;
-      if (idleFrames > 4) {
-        headline.style.setProperty("--rupture", "0");
-        return;
+  const down = (event: React.PointerEvent<HTMLDivElement>) => {
+    const { clientX: x, clientY: y, pointerId, target, currentTarget, button } = event;
+    if (still || !open || button !== 0) return;
+    if ((target as Element).closest("a, button, [data-part=body], .mail__address"))
+      return;
+    const now = press.current;
+    now.x = x;
+    now.y = y;
+    window.clearTimeout(now.timer);
+    now.timer = window.setTimeout(() => {
+      now.timer = 0;
+      if (!engine.current?.finale?.begin(now.x, now.y)) return;
+      now.held = true;
+      try {
+        currentTarget.setPointerCapture(pointerId);
+      } catch {
+        letGo(true);
       }
-      requestAnimationFrame(follow);
+    }, HOLD.delay);
+  };
+
+  const move = ({ clientX: x, clientY: y }: React.PointerEvent) => {
+    const now = press.current;
+    if (now.timer && Math.hypot(x - now.x, y - now.y) > SLOP) letGo(true);
+    now.x = x;
+    now.y = y;
+    if (now.held) engine.current?.finale?.aim(x, y);
+    else if (!open) engine.current?.wake();
+  };
+
+  const hold = (event: React.KeyboardEvent) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const box = wordsRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const x = box.left + box.width / 2;
+    press.current.held =
+      engine.current?.finale?.begin(x, box.top + box.height / 2) ?? false;
+  };
+
+  // ---------------------------------------------------------------- the cards
+
+  const handle = (n: number) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0 || (event.target as Element).closest("button")) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      dragging.current = true;
+      engine.current?.rack.grab(n, event.clientX, event.clientY);
+    },
+    onPointerMove: (event: React.PointerEvent) => {
+      if (dragging.current) engine.current?.rack.drag(event.clientX, event.clientY);
+      else if (event.pointerType !== "touch")
+        engine.current?.rack.look(n, event.clientX);
+    },
+    onPointerLeave: () => engine.current?.rack.look(n, null),
+    onLostPointerCapture: () => {
+      dragging.current = false;
+      engine.current?.rack.letGo();
+    },
+  });
+
+  const arrive = () => {
+    if (open) return;
+    finale.current?.skip();
+    markRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
+  };
+
+  const counted = useMemo(() => {
+    const number = (n: number) => n.toLocaleString("en-US");
+    return {
+      date: visit.date,
+      rows: [
+        ["BALLS THROWN", number(tally.balls)],
+        ["STEPS RUN", number(visit.steps)],
+        ["LINES DRAWN", number(tally.lines)],
+        ["BOOMS", number(tally.booms)],
+      ] as Array<[string, string]>,
     };
-    requestAnimationFrame(follow);
-  }, []);
+  }, [tally, visit]);
 
   return (
-    <section className="contacts" id="contacts" aria-labelledby="contacts-heading">
-      <div className="contacts__stage" ref={stageRef}>
-        <canvas ref={canvasRef} className="contacts__glyphs" aria-hidden="true" />
+    <section className="contacts" ref={sectionRef} aria-labelledby="contacts-heading">
+      <div
+        className="finale"
+        ref={stageRef}
+        data-open={open}
+        onMouseDown={(event) => {
+          // Safari would start to select text from here.
+          const own = (event.target as Element).closest("a, button, .mail__address");
+          if (!own) event.preventDefault();
+        }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={() => letGo()}
+        onPointerCancel={() => letGo(true)}
+        onContextMenu={(event) => {
+          if (press.current.held) event.preventDefault();
+        }}
+      >
+        <div className="finale__shaker" ref={shakerRef}>
+          <canvas className="finale__cords" ref={cordsRef} aria-hidden="true" />
+          <Sentence rows={ENDING.hear} side="hear" />
+          <Sentence rows={ENDING.seek} side="seek" />
 
-        <div className="contacts__copy">
-          <h2
-            className="contacts__headline"
-            id="contacts-heading"
-            ref={headlineRef}
-            onPointerEnter={(e) => {
-              if (e.pointerType !== "touch") enter();
-            }}
-            onPointerMove={move}
-            onPointerLeave={(e) => {
-              if (e.pointerType !== "touch") leave();
-            }}
-            onPointerDown={rupture}
-          >
-            <span className="contacts__line" data-glyph-line>
-              JO&rsquo;S
-            </span>
-            <span className="contacts__line" data-glyph-line>
-              PORTFOLIO
-            </span>
-          </h2>
+          <div className="contacts__copy">
+            <h2 className="contacts__words" id="contacts-heading" ref={wordsRef}>
+              {ENDING.make.map((row) => (
+                <span key={row} data-glyph-line>
+                  {row}
+                </span>
+              ))}
+            </h2>
+            <div className="calm" onFocusCapture={arrive}>
+              <p className="contacts__ask">{ENDING.ask}</p>
+              {AVAILABILITY ? <p className="contacts__now">{AVAILABILITY}</p> : null}
+              <EmailButtons />
+              <WorkLinks links={SOCIALS} about="Malvin Jonathan" />
+            </div>
+          </div>
 
-          <p className="contacts__lede">
-            Still curious about me? Get to know me beyond the work.
-          </p>
-          {AVAILABILITY ? <p className="contacts__now">{AVAILABILITY}</p> : null}
+          <div className="badges" onFocusCapture={arrive}>
+            <Badge
+              tone="light"
+              plate={cardLight}
+              hook={hookLight}
+              ref={idRef}
+              {...handle(0)}
+            >
+              <div className="idcard">
+                <p className="idcard__head">
+                  <span>ID</span>
+                  <span>{ID_CARD.serial}</span>
+                </p>
+                <Image
+                  className="idcard__photo"
+                  src={ID_CARD.portrait}
+                  alt="Malvin Jonathan"
+                  sizes="(max-width: 767px) 40vw, 220px"
+                  draggable={false}
+                />
+                <p className="idcard__name">{ID_CARD.name}</p>
+                <ul className="idcard__roles">
+                  {ID_CARD.roles.map((role) => (
+                    <li key={role}>{role}</li>
+                  ))}
+                </ul>
+                <div className="idcard__foot">
+                  <Barcode widths={ID_CARD.bars} className="idcard__bars" />
+                  <span>ISSUED {ID_CARD.issued}</span>
+                </div>
+              </div>
+            </Badge>
+            <Badge
+              tone="dark"
+              plate={cardDark}
+              hook={hookDark}
+              ref={passRef}
+              {...handle(1)}
+            >
+              <VisitorPass
+                visit={counted}
+                photo={{ taken, ref: photoRef }}
+                onSave={async () => {
+                  if (!engine.current) throw new Error("Not loaded yet");
+                  await engine.current.save(counted);
+                }}
+              />
+            </Badge>
+          </div>
 
-          <SocialLinks />
-        </div>
-
-        <div className="contacts__card">
-          <ContactLanyard reducedMotion={reducedMotion} />
+          <footer className="finale__bar">
+            <span className="finale__name calm">MALVIN JONATHAN</span>
+            {ready && !still ? (
+              <div className="finale__controls">
+                <SoundSwitch
+                  on={sound}
+                  onChange={(on) => engine.current?.setSound(on)}
+                />
+                <button
+                  type="button"
+                  className="finale__hint calm"
+                  onFocus={arrive}
+                  onKeyDown={hold}
+                  onKeyUp={() => letGo()}
+                  onBlur={() => letGo(true)}
+                >
+                  HOLD ANYWHERE FOR ANOTHER BOOM
+                </button>
+              </div>
+            ) : null}
+            <span className="finale__name calm">SURABAYA, ID</span>
+          </footer>
         </div>
       </div>
 
-      <footer className="contacts__foot">
-        <span>MALVIN JONATHAN</span>
-        <span>SURABAYA, ID</span>
-      </footer>
+      <div className="finale__mark" id="contacts" ref={markRef} />
+      <canvas className="finale__canvas" ref={canvasRef} aria-hidden="true" />
     </section>
   );
 }

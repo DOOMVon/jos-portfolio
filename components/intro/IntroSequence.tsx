@@ -37,6 +37,7 @@ export function IntroSequence({
   const engineRef = useRef<GlyphEngine | null>(null);
   const horizonRef = useRef<Horizon | null>(null);
   const headerRef = useRef<HeaderHandle | null>(null);
+  const finaleRef = useRef<{ skip: () => void } | null>(null);
 
   const [status, setStatus] = useState<Status>("pending");
   const [mount, setMount] = useState<Mount>("none");
@@ -137,6 +138,7 @@ export function IntroSequence({
       revealed,
       horizon: horizonRef,
       header: headerRef,
+      finale: finaleRef,
     }),
     [status, revealed]
   );

@@ -1,8 +1,8 @@
 import { ink, paper } from "../../theme";
+import { drawFigure } from "../figure";
 import { clamp, Sketch, type Line, type Move } from "../sketch";
+import { GOAL, readSteps, saveSteps } from "../steps";
 
-const KEY = "jo:steps:v1";
-const GOAL = 6000;
 const GRAVITY = 1500;
 /** Times he comes around before he waits for you. */
 const LAPS = 3;
@@ -201,91 +201,8 @@ export class Walk extends Sketch {
   }
 
   protected paintOver(): void {
-    const { x, tall, mood, phase, lean } = this;
-    const air = mood === "air";
-    const still = mood === "stand";
-    const leg = tall * 0.27;
-    const arm = tall * 0.19;
-    const wave = still ? Math.sin(this.stood * 13) * Math.exp(-this.stood * 2.2) : 0;
-    const tilt = still ? 0.16 * lean + wave * 0.12 : air ? 0.2 : 0.24;
-
-    const legs = [0, Math.PI].map((shift) => {
-      if (still) return shift === 0 ? [0.12, 0.06] : [-0.16, 0.04];
-      if (air) return shift === 0 ? [1, 0.9] : [-0.55, 0.7];
-      const p = phase + shift;
-      return [0.18 + Math.sin(p) * 0.82, 0.22 + Math.max(0, Math.sin(p + 2.1)) * 1.45];
-    });
-    const arms = [Math.PI, 0].map((shift) => {
-      if (still) return shift === 0 ? [-1.2 + wave, 0.5] : [1.1 - wave, 0.5];
-      if (air) return shift === 0 ? [-1.5, 0.5] : [1.7, 0.6];
-      return [Math.sin(phase + shift) * 0.95, 1.25];
-    });
-
-    const reach = Math.max(
-      ...legs.map(([hip, knee]) => leg * Math.cos(hip) + leg * Math.cos(hip - knee))
-    );
-    const hip: Point = [x, this.y - reach];
-    const neck: Point = [
-      hip[0] + Math.sin(tilt) * tall * 0.3,
-      hip[1] - Math.cos(tilt) * tall * 0.3,
-    ];
-    const bone = ([px, py]: Point, angle: number, length: number): Point => [
-      px + Math.sin(angle) * length,
-      py + Math.cos(angle) * length,
-    ];
-    const limbs: Point[][] = [
-      ...legs.map(([a, bend]) => {
-        const knee = bone(hip, a, leg);
-        const foot = bone(knee, a - bend, leg);
-        return [hip, knee, foot, [foot[0] + tall * 0.075, foot[1] - 1] as Point];
-      }),
-      ...arms.map(([a, bend]) => {
-        const elbow = bone(neck, a, arm);
-        return [neck, elbow, bone(elbow, a + bend, arm)];
-      }),
-      [hip, neck],
-    ];
-
-    const { ctx } = this;
+    const { ctx, x, y, tall, mood, phase, stood, lean } = this;
     ctx.globalAlpha = 1;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    // A paper edge first, so he stays readable in front of a drawing.
-    for (const [style, extra] of [
-      [paper(), 5],
-      [ink(), 0],
-    ] as const) {
-      ctx.strokeStyle = ctx.fillStyle = style;
-      ctx.lineWidth = tall * 0.062 + extra;
-      ctx.beginPath();
-      for (const limb of limbs) {
-        ctx.moveTo(...limb[0]);
-        for (const point of limb.slice(1)) ctx.lineTo(...point);
-      }
-      ctx.stroke();
-      const head: Point = [
-        neck[0] + Math.sin(tilt) * tall * 0.13,
-        neck[1] - Math.cos(tilt) * tall * 0.13,
-      ];
-      ctx.beginPath();
-      ctx.arc(head[0], head[1], tall * 0.09 + extra / 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-function readSteps(): number {
-  try {
-    return clamp(Number(window.localStorage.getItem(KEY)) || 0, 0, GOAL);
-  } catch {
-    return 0;
-  }
-}
-
-function saveSteps(steps: number): void {
-  try {
-    window.localStorage.setItem(KEY, String(steps));
-  } catch {
-    // Counting still works until the page closes.
+    drawFigure(ctx, { x, y, tall, mood, phase, stood, lean }, ink(), paper());
   }
 }

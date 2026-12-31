@@ -320,6 +320,7 @@ export function ProjectReel({
                 src={project.image}
                 alt={project.imageAlt}
                 sizes={PICTURE_SIZES}
+                data-keepsake={project.id}
                 draggable={false}
                 placeholder="blur"
                 onLoad={({ currentTarget }) => {

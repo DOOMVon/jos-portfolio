@@ -9,7 +9,7 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 ## Highlights
 
 - **No animation library.** Runtime dependencies are Next.js, React and the Geist font. The engine, springs, page curl, drawing physics and lanyard are all written for this site.
-- **One engine, six behaviours.** The nav, cards, popups and contact headline run on the same surface, clock and colour tokens as the intro.
+- **One engine, five behaviours.** The nav, cards and popups run on the same surface, clock and colour tokens as the intro.
 - **A landscape made of type.** Under the quote, a lit mountain range drawn in characters drifts past and rises towards the cursor.
 - **Hold it, then throw it.** Press and hold and the quote gathers into a spinning globe with weight. Flick to throw it: it flies, flattens against whichever edge of the window it meets, sprays back, drips and rebuilds itself. Let go without a flick and it bursts in place. A floating tag says so from the first second and leaves once you grab it. Works with mouse, touch and keyboard (hold Space, then an arrow key).
 - **The land becomes a face.** Scrolling past the landing lifts the characters off the hills and builds a portrait of me out of my own words. The cursor is the lamp and parts the letters as it moves; they close behind it. A flick or a click scatters them, and hovering a card rewrites it with that card's text. It then shrinks into the photo card, where the cursor opens the photo to show the letters underneath. Keyboard users go straight to the cards.
@@ -18,12 +18,14 @@ Personal site of Malvin Jonathan, built on a custom Canvas 2D particle engine in
 - **A picture writes its own story.** Opening a project turns its picture into ink, and those letters fly out and write the problem, my part and the result. NEXT PROJECT rewrites the page with the letters already on it. The back button closes the sheet.
 - **A notebook where drawing does something.** Every post has the writing on the left and a page to draw on beside it. Your line turns into words from the post and becomes solid: certificates pile up on it until it breaks, a problem rolls along it to its impact, it connects three unrelated things into one idea, and someone runs across it. On the last page you rub out a confident wrong answer. Each page shows itself once, then it is your turn. Works with mouse, pen and touch, and doodles are still there on the next visit.
 - **Paper that bends.** Pages curl around a cylinder with their own light and shadow. Scroll, drag a corner, swipe, use the arrow keys or pick a post from the contents, and the pages flip to it. Every post also has its own address, such as `/blogs/keep-moving`.
+- **An ending that goes boom.** Pages slip out from under the cover of the notebook, photos from About and Works drift in, and scrolling pulls all of it into the globe from the landing. Half a second of silence, then it explodes into MAKE THE IMPACT and two ID cards drop in. Hold anywhere for another one, longer is bigger. The recordings are real, and the shake and the vibration are read from their loudness, so what you hear, see and feel hits together. Sound stays off until someone turns it on.
+- **A visitor pass.** The second card counts what this visitor did here: balls thrown, steps run, lines drawn and booms, with a photo of their own explosion. It can be saved as a picture. The counts never leave the browser.
 - **A header that is part of the page.** The five links come apart and rebuild as the title of the section you are in. The line under them is a string: pluck it with the cursor, or throw the globe at it and watch the letters fall off.
 - **Up to 2,400 intro particles**, scaled down to 1,600 on tablets and 1,000 on phones.
 - **Sleeps when it can.** The landscape runs only while the landing is on screen. Below it, a page at rest requests no animation frames.
 - **Readable on any screen.** Type in the notebook follows the size of the book. Below 1024px it shows one page at a time, and a post that is longer than a small page continues on its own.
-- **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Project images arrive as Works comes near, two ahead at most, as AVIF, and are cached permanently.
-- **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro, and the plain photo and cards instead of the portrait.
+- **Light first load.** The landing downloads one image (about 10 KB) and, once the intro is over, 28 KB of light data for the portrait. Project images arrive as Works comes near, two ahead at most, as AVIF, and are cached permanently. The code of the finale loads five windows before the end, the recordings (105 KB) only when sound is turned on.
+- **Reduced motion support.** Visitors with `prefers-reduced-motion` get a short static wordmark instead of the particle intro, the plain photo and cards instead of the portrait, and the finished end of the page instead of the boom.
 
 ## How the engine works
 
@@ -49,6 +51,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Curl | `lib/book/curl.ts` | Bends a page. `snapshot.ts` draws the live page into a bitmap first |
 | Sketch | `lib/sketch/sketch.ts` | Pencil, eraser, words along a line, ripples and endings, shared by every drawing page |
 | Scenes | `lib/sketch/scenes/` | One file per post, on top of a small position based physics in `world.ts` |
+| Finale | `lib/finale/finale.ts` | The end of the page, act by act. `stage.ts` connects it to the cards and the sound |
+| Keepsakes | `lib/finale/keepsakes.ts` | Pages, photos and words that drift into the globe, made from what the page has already loaded |
+| Score | `lib/finale/score.ts` | How loud both recordings are, 50 times a second. Drives the shake and the vibration |
+| Badges | `lib/contacts/badges.ts` | Straps and cards: a rope with a fixed step, collisions and a hard stop when the strap runs out |
 
 ### Behaviours
 
@@ -59,7 +65,6 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | `build` | WHAT I DO card |
 | `pile` | TECH card, with its own small block physics |
 | `assemble` | Paper sheet, for the About cards and the project stories |
-| `updraft` | Contact headline |
 
 ## Decisions and trade-offs
 
@@ -71,6 +76,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **DPR capped at 2.** Higher densities cost fill rate for little visible gain.
 - **Stamp once, light many times.** The portrait is about 5,000 letters. While only the light moves they stay on one offscreen sheet and a small light bitmap is composited over it: 3 draws per frame instead of 5,000. They are drawn one by one only in flight.
 - **The photo is the fallback.** If the light data fails to load, or the browser hides canvas pixels, the section stays a photo and four cards.
+- **The clock leads, not the frames.** The boom is timed by the clock, as the recording is. A slow computer skips frames, but the picture never falls behind the sound. Wireless speakers play late, so the sound leaves early by as much as the browser reports.
+- **One flash.** The screen brightens once and fades. Nothing flickers.
+- **The card is made from real ones.** The plastic, the clip and the webbing are renders modelled after photos of real badges, measured in millimetres and lit by a photographed studio. The print on them is ordinary text.
+- **Less sharp before less smooth.** On a slow device the finale first draws at a lower resolution, then with fewer letters.
 - **Two colours, one hue.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`.
 - **Pixels over draw calls.** Drawing 6,000 moving letters one by one took 22 ms a frame. Writing them into one pixel buffer and drawing that once takes under 2 ms, shapes included.
 - **Shapes are drawings.** Each shape is a few lines of ordinary canvas drawing. The engine reads where there is ink and sends every letter to the nearest spot, so a new project needs a drawing, not a new animation.
@@ -90,7 +99,7 @@ npm run typecheck
 npm run build
 ```
 
-The intro plays once per browser session. To replay it, clear `jo:intro:v1` from session storage.
+The intro plays once per browser session. To replay it, clear `jo:intro:v1` from session storage. The visitor pass and the choice for sound live in local storage under `jo:visit:v1`, `jo:steps:v1` and `jo:sound:v1`.
 
 ## Structure
 
@@ -98,11 +107,20 @@ The intro plays once per browser session. To replay it, clear `jo:intro:v1` from
 app/          Layout, metadata, global styles
 components/   One folder per section
 lib/glyph/    Particle engine, behaviours and targets
+lib/finale/   The end of the page: acts, sound and what drifts in
 lib/*/        Section content and data
 lib/*.ts      Cached design tokens, media queries, fonts, text scramble
-public/       Images
+public/       Images, renders of the cards (`badge/`) and recordings (`sound/`)
 ```
 
 ## Stack
 
 Next.js 15, React 19, TypeScript, Canvas 2D, plain CSS, Geist Sans and Mono. Deployed on Vercel.
+
+## Credits
+
+Everything below is free to use without credit (CC0). Credit is given anyway.
+
+- **The boom:** [20120202 Bangkok Thunderstorm](https://freesound.org/people/kijjaz/sounds/144891/) by kijjaz and [Fireworks - explode and fizz](https://freesound.org/people/soundmary/sounds/117615/) by soundmary, taken from [ESC-50](https://github.com/karolpiczak/ESC-50), on two concert bass drums of the [Versilian Community Sample Library](https://github.com/sgossner/VCSL).
+- **The roll:** a concert bass drum of the same library.
+- **The light on the cards:** the studio panorama that comes with Blender, by Greg Zaal, [Poly Haven](https://polyhaven.com).

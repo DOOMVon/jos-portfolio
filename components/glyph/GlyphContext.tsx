@@ -11,6 +11,7 @@ export interface GlyphApi {
   revealed: boolean;
   horizon: React.RefObject<Horizon | null>;
   header: React.RefObject<HeaderHandle | null>;
+  finale: React.RefObject<{ skip: () => void } | null>;
 }
 
 const GlyphContext = createContext<GlyphApi>({
@@ -19,6 +20,7 @@ const GlyphContext = createContext<GlyphApi>({
   revealed: false,
   horizon: { current: null },
   header: { current: null },
+  finale: { current: null },
 });
 
 export const GlyphProvider = GlyphContext.Provider;

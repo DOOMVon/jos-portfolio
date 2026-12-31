@@ -1,4 +1,5 @@
 import { getAtlas, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
+import { globeSpot, type Spot } from "./globe";
 import { easeAlphaStep, springStep } from "./integrator";
 import type { HeaderHandle } from "../header";
 import { drawParticles } from "./renderer";
@@ -97,9 +98,7 @@ export class GlyphEngine {
   private radius = 0;
   /** Flat list of time, x, y. Newest last. */
   private trail: number[] = [];
-  private ox = 0;
-  private oy = 0;
-  private oz = 0;
+  private spot: Spot = { x: 0, y: 0, z: 0 };
 
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
@@ -430,21 +429,14 @@ export class GlyphEngine {
   }
 
   private globePoint(i: number, stretch: number, ux: number, uy: number): void {
-    const lat = 1 - (2 * (i + 0.5)) / this.used;
-    const ring = Math.sqrt(1 - lat * lat);
-    const a = i * 2.39996 + this.spin;
-    const sz = Math.sin(a) * ring;
-    let x = Math.cos(a) * ring * this.radius;
-    let y = (-lat * 0.94 + sz * 0.34) * this.radius;
+    const { spot } = this;
+    globeSpot(i, this.used, this.spin, this.radius, spot);
     if (stretch > 0.01) {
-      const along = x * ux + y * uy;
+      const along = spot.x * ux + spot.y * uy;
       const thin = stretch * 0.45;
-      x += ux * along * (stretch + thin) - x * thin;
-      y += uy * along * (stretch + thin) - y * thin;
+      spot.x += ux * along * (stretch + thin) - spot.x * thin;
+      spot.y += uy * along * (stretch + thin) - spot.y * thin;
     }
-    this.ox = x;
-    this.oy = y;
-    this.oz = sz * 0.94 + lat * 0.34;
   }
 
   private updateThrow(dt: number, t: number): void {
@@ -470,9 +462,9 @@ export class GlyphEngine {
       this.globePoint(i, stretch, this.ballVX / speed, this.ballVY / speed);
       p.x[i] += stepX;
       p.y[i] += stepY;
-      p.x[i] += (this.ballX + this.ox - p.x[i]) * settle;
-      p.y[i] += (this.ballY + this.oy - p.y[i]) * settle;
-      const front = (this.oz + 1) / 2;
+      p.x[i] += (this.ballX + this.spot.x - p.x[i]) * settle;
+      p.y[i] += (this.ballY + this.spot.y - p.y[i]) * settle;
+      const front = (this.spot.z + 1) / 2;
       p.alpha[i] += (0.14 + 0.86 * front - p.alpha[i]) * Math.min(1, dt * 10);
 
       const floor = this.opts.floorAt?.(p.seed[i]) ?? this.h * 0.9;
@@ -635,13 +627,13 @@ export class GlyphEngine {
         let k = Math.min(1, Math.max(0, (t - reach) / HOLD.gatherTime));
         k = k * k * (3 - 2 * k);
 
-        const front = (this.oz + 1) / 2;
+        const front = (this.spot.z + 1) / 2;
         p.x[i] += stepX * k;
         p.y[i] += stepY * k;
         p.tx[i] =
-          p.hx[i] + (this.ballX + this.ox - p.hx[i]) * k + (Math.random() - 0.5) * shake;
+          p.hx[i] + (this.ballX + this.spot.x - p.hx[i]) * k + (Math.random() - 0.5) * shake;
         p.ty[i] =
-          p.hy[i] + (this.ballY + this.oy - p.hy[i]) * k + (Math.random() - 0.5) * shake;
+          p.hy[i] + (this.ballY + this.spot.y - p.hy[i]) * k + (Math.random() - 0.5) * shake;
         p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
         p.scale[i] += (0.3 + k * (front - 0.35) * 0.2 - p.scale[i]) * Math.min(1, dt * 8);
         p.rot[i] *= untwist;

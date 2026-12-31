@@ -10,7 +10,8 @@ export interface GlyphAtlas {
 }
 
 /** After the ramp, so they never show up as texture. */
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'?!,";
+const LETTERS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'?!,abcdefghijklmnopqrstuvwxyz";
 
 export function textGlyph(atlas: GlyphAtlas, char: string): number {
   const letter = LETTERS.indexOf(char);

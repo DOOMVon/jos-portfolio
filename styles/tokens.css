@@ -68,6 +68,9 @@
   --book-ratio: 3 / 2;
   --blogs-step: 62svh;
 
+  /* How far to scroll from the first floating piece to the boom. */
+  --finale-travel: 165svh;
+
   --overlay-pad: clamp(24px, 3.2vw, 56px);
   --overlay-max: 820px;
   --overlay-wide: 1080px;

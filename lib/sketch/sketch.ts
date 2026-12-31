@@ -3,6 +3,7 @@ import { ATLAS_FONT_PX, CHARSET, MAX_DPR } from "../glyph/config";
 import { BASE_SIZE } from "../glyph/renderer";
 import { createLoop } from "../glyph/ticker";
 import { ink, mono, paper } from "../theme";
+import { did } from "../visit";
 
 export type Tool = "pencil" | "eraser";
 
@@ -261,6 +262,7 @@ export class Sketch {
     if (!line) return;
     if (line.pts.length < 4) line.pts.push(line.pts[0] + 1, line.pts[1]);
     line.back = line.pts[line.pts.length - 2] < line.pts[0] - 4;
+    if (!line.ghost) did("lines");
     this.drawn(line);
     this.keep();
     this.wake();

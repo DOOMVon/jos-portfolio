@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlyph } from "@/components/glyph/GlyphContext";
 import { HOLD } from "@/lib/glyph/config";
 import { prefersReducedMotion } from "@/lib/media";
+import { did } from "@/lib/visit";
 import { HoldTip, type HoldTipHandle } from "./HoldTip";
 import { HorizonCanvas } from "./HorizonCanvas";
 
@@ -138,6 +139,7 @@ export function Hero() {
       horizon.current?.gather(0);
       if (!released?.charge) return;
       if (released.thrown) {
+        did("balls");
         setTip("done");
         return;
       }

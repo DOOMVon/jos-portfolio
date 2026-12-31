@@ -149,6 +149,7 @@ export function ActivityPreview({
             src={activity.image}
             alt=""
             sizes="320px"
+            data-keepsake={activity.id}
             loading="eager"
           />
         ))}
