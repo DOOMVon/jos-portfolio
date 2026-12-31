@@ -1,5 +1,6 @@
+import { leafSheet } from "../foil";
 import { Sheet } from "../glyph/sheet";
-import { ink, paper } from "../theme";
+import { accent, ink, paper } from "../theme";
 
 /** How dark the paper gets towards the spine. As in .bpage::after. */
 const SPINE = [0.16, 0.085, 0.04, 0.012, 0];
@@ -14,6 +15,48 @@ const ENDING = [
 const FADED = 2.4;
 
 let veil: Sheet | null = null;
+
+/** The marker over a sentence, as far as it has come. */
+function highlight(
+  pen: CanvasRenderingContext2D,
+  el: HTMLElement,
+  style: CSSStyleDeclaration,
+  left: number,
+  top: number
+): void {
+  const lines = [...el.getClientRects()];
+  const all = lines.reduce((sum, { width }) => sum + width, 0);
+  const [across, down] = style.backgroundSize
+    .split(" ")
+    .map((v) => parseFloat(v) / 100);
+  const foil = leafSheet();
+  let done = 0;
+  for (const line of lines) {
+    const width = Math.min(all * across - done, line.width);
+    if (width <= 0) return;
+    const height = line.height * down;
+    const x = line.left - left;
+    const y = line.top - top + (line.height - height) / 2;
+    if (foil) {
+      const part = foil.naturalWidth / all / across;
+      pen.drawImage(
+        foil,
+        done * part,
+        0,
+        width * part,
+        foil.naturalHeight,
+        x,
+        y,
+        width,
+        height
+      );
+    } else {
+      pen.fillStyle = accent();
+      pen.fillRect(x, y, width, height);
+    }
+    done += width;
+  }
+}
 
 /** Draws a page of the notebook as it stands, so it can be bent. */
 export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
@@ -82,6 +125,7 @@ export function snapshot(page: HTMLElement, sheet: Sheet, scale: number): void {
         pen.fillRect(box.left - left, box.top - top, box.width, line);
       }
     }
+    if (el.localName === "mark") highlight(pen, el, style, left, top);
     for (const node of el.childNodes) {
       if (node.nodeType !== Node.TEXT_NODE || !node.nodeValue?.trim()) continue;
       pen.fillStyle = ink();

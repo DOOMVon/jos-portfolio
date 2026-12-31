@@ -1,6 +1,6 @@
-import { getAtlas, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
+import { getAtlas, goldAtlases, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
 import { globeSpot, type Spot } from "./globe";
-import { easeAlphaStep, springStep } from "./integrator";
+import { easeAlphaStep, springStep, warm } from "./integrator";
 import type { HeaderHandle } from "../header";
 import { drawParticles } from "./renderer";
 import {
@@ -59,6 +59,7 @@ export class GlyphEngine {
 
   private p: ParticleBuffer;
   private atlas: GlyphAtlas | null = null;
+  private hot: GlyphAtlas[] = [];
 
   private w = 0;
   private h = 0;
@@ -117,6 +118,7 @@ export class GlyphEngine {
     this.measure();
 
     this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.hot = goldAtlases(this.dpr);
 
     this.enterPhase(this.opts.skipIntro ? "idle" : "loading");
     this.canvas.style.visibility = "visible";
@@ -637,6 +639,7 @@ export class GlyphEngine {
         p.targetAlpha[i] = 1 - k + k * (0.1 + 0.9 * front * front);
         p.scale[i] += (0.3 + k * (front - 0.35) * 0.2 - p.scale[i]) * Math.min(1, dt * 8);
         p.rot[i] *= untwist;
+        p.heat[i] = Math.max(p.heat[i], k * this.charge * HOLD.glow);
       }
       this.integrate(dt, spring.k, spring.c);
       this.easeAlpha(dt, 10);
@@ -803,6 +806,7 @@ export class GlyphEngine {
   private updateHero(dt: number): void {
     if (this.hold) {
       this.updateHold(dt);
+      warm(this.p, dt);
       return;
     }
     const p = this.p;
@@ -898,6 +902,6 @@ export class GlyphEngine {
     const { ctx, p, atlas } = this;
     if (!atlas) return;
     ctx.clearRect(0, 0, this.w, this.h);
-    drawParticles(ctx, atlas, p);
+    drawParticles(ctx, atlas, p, this.hot);
   }
 }

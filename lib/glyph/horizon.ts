@@ -1,6 +1,7 @@
-import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
+import { getAtlas, goldAtlases, glyphForDepth, type GlyphAtlas } from "./atlas";
 import { HORIZON } from "./config";
-import { BASE_SIZE } from "./renderer";
+import { flake } from "../foil";
+import { BASE_SIZE, isHot } from "./renderer";
 import { createLoop } from "./ticker";
 import { inSight } from "../media";
 import { mono, paper } from "../theme";
@@ -39,10 +40,13 @@ export interface HorizonOptions {
 
 /** Beyond this, e^-x is too small to see. */
 const NEGLIGIBLE = 14;
+/** How strong the light is while nobody is there. */
+const WANDER = 0.55;
 
 export class Horizon {
   private ctx: CanvasRenderingContext2D;
   private atlas: GlyphAtlas | null = null;
+  private hot: GlyphAtlas[] = [];
   private lattice = new Float32Array(TABLE * TABLE);
   private ridge = new Float32Array(0);
   private quiet: { l: number; t: number; r: number; b: number }[] = [];
@@ -188,6 +192,7 @@ export class Horizon {
     this.ridge = new Float32Array(Math.ceil(this.w / BIN) + 2);
 
     this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.hot = goldAtlases(this.dpr);
 
     const box = canvas.getBoundingClientRect();
     this.quiet = this.opts
@@ -282,7 +287,7 @@ export class Horizon {
     const follow = Math.min(1, step * (idle ? 1.2 : 5));
     this.handX += (this.aimX - this.handX) * follow;
     this.handY += (this.aimY - this.handY) * follow;
-    this.hand += ((idle ? 0.55 : 1) - this.hand) * Math.min(1, step * 2);
+    this.hand += ((idle ? WANDER : 1) - this.hand) * Math.min(1, step * 2);
 
     this.draw();
   };
@@ -290,7 +295,7 @@ export class Horizon {
   private loop = createLoop(this.tick);
 
   private draw(): void {
-    const { ctx, atlas, w, h, ridge, skyline } = this;
+    const { ctx, atlas, hot, w, h, ridge, skyline } = this;
     if (!atlas || !w) return;
     ctx.clearRect(0, 0, w, h);
     ridge.fill(h + 40);
@@ -305,6 +310,8 @@ export class Horizon {
     const cx = w / 2;
     const handY = Math.max(skyline + depth * 0.12, this.handY);
     const flat = 1 - this.pull * 0.7;
+    // The light that wanders on its own stays white. Only a real hand warms the land.
+    const present = clamp01((this.hand - WANDER) / (1 - WANDER));
 
     for (let i = 0; i < rows; i++) {
       const z = Math.pow(ratio, i + 1 - part);
@@ -343,6 +350,7 @@ export class Horizon {
             : 0.4 + 1.05 * side * Math.sqrt(side);
         let lift = hill * relief * range;
         let light = 0.13 + hill * 0.26;
+        let heat = 0;
 
         const dx = (x - this.handX) / HORIZON.reach;
         const away = dx * dx + dy * dy;
@@ -350,6 +358,7 @@ export class Horizon {
           const touch = Math.exp(-away) * this.hand;
           lift += touch * h * HORIZON.touchLift * flat;
           light += touch * 0.4;
+          heat = (touch - 0.12) * 1.9 * present;
         }
 
         if (this.pull > 0.01) {
@@ -367,6 +376,7 @@ export class Horizon {
           const wave = Math.exp(-off * off) * s.strength * Math.exp(-age * 0.9);
           lift += wave * h * HORIZON.shockLift;
           light += wave * 0.75;
+          heat = Math.max(heat, wave * 2.2);
         }
 
         const y = ground - lift * grown;
@@ -400,8 +410,10 @@ export class Horizon {
         this.record?.push(x, y);
         const g = glyphForDepth(atlas, clamp01(light * 0.95), seed, 0.16);
         ctx.globalAlpha = alpha;
+        const tone = isHot(heat, seed) ? flake(seed, x + this.handX * 0.6, y * 2) : -1;
+        const { canvas } = hot[tone] ?? atlas;
         ctx.drawImage(
-          atlas.canvas,
+          canvas,
           (g % atlas.cols) * atlas.cell,
           ((g / atlas.cols) | 0) * atlas.cell,
           atlas.cell,

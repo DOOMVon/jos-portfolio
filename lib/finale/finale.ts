@@ -1,7 +1,13 @@
-import { getAtlas, glyphForDepth, textGlyph, type GlyphAtlas } from "../glyph/atlas";
+import {
+  getAtlas,
+  goldAtlases,
+  glyphForDepth,
+  textGlyph,
+  type GlyphAtlas,
+} from "../glyph/atlas";
 import { ATLAS_FONT_PX, HOLD, MAX_DPR } from "../glyph/config";
 import { globeSpot, type Spot } from "../glyph/globe";
-import { springStep } from "../glyph/integrator";
+import { springStep, warm } from "../glyph/integrator";
 import { createParticles, type ParticleBuffer } from "../glyph/particles";
 import { drawParticles } from "../glyph/renderer";
 import { sampleElements, sampleText, type MaskSample } from "../glyph/targets/textMask";
@@ -111,6 +117,7 @@ export class Finale {
   private ctx: CanvasRenderingContext2D;
   private p: ParticleBuffer;
   private atlas: GlyphAtlas | null = null;
+  private hot: GlyphAtlas[] = [];
   private loop = createLoop((now, dt) => this.frame(now, dt));
   private keepsakes = new Keepsakes();
 
@@ -346,6 +353,7 @@ export class Finale {
     canvas.width = Math.round(canvas.clientWidth * this.dpr);
     canvas.height = Math.round(canvas.clientHeight * this.dpr);
     this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.hot = goldAtlases(this.dpr);
     this.top = parts.stage.getBoundingClientRect().top;
 
     const all = w < 640 ? LETTERS.narrow : w < 1024 ? LETTERS.medium : LETTERS.wide;
@@ -574,6 +582,7 @@ export class Finale {
     const { p, words, atlas } = this;
     if (!words || !atlas) return;
     p.count = this.n;
+    p.heat.fill(0);
     for (let i = 0; i < this.n; i++) {
       const there = i < words.count;
       p.hx[i] = p.x[i] = p.tx[i] = there ? words.x[i] : this.w / 2;
@@ -726,6 +735,7 @@ export class Finale {
     else if (this.act === "charge") this.charge(dt);
     else if (this.act === "mend") this.mend(dt);
     else this.boom(dt);
+    warm(this.p, dt);
     this.draw();
 
     const flow = this.flow;
@@ -804,6 +814,7 @@ export class Finale {
       );
       this.fadeTo(i, mix(homeAlpha, 0.1 + 0.9 * front * front, k), dt);
       p.scale[i] += (0.3 + (front - 0.35) * 0.2 * k - p.scale[i]) * Math.min(1, dt * 8);
+      p.heat[i] = Math.max(p.heat[i], k * pull * pull);
     }
     this.held = held / this.n;
     p.count = this.n;
@@ -974,6 +985,7 @@ export class Finale {
         mix(p.hy[i], ball.y + this.spot.y, k) + (Math.random() - 0.5) * jitter
       );
       this.show(i, this.looseness(i) * mix(1, 0.1 + 0.9 * front * front, k), dt);
+      p.heat[i] = Math.max(p.heat[i], k * power);
     }
     springStep(p, dt, 95, 19.5);
     this.straighten(dt);
@@ -1032,6 +1044,7 @@ export class Finale {
       );
       p.rot[i] = (p.seed[i] - 0.5) * 1.8 * near;
       p.scale[i] = PRINT + near * 0.17;
+      p.heat[i] = Math.max(p.heat[i], near * 1.6);
       this.show(i, this.looseness(i), dt);
     }
     springStep(p, dt, 150, 19);
@@ -1147,7 +1160,7 @@ export class Finale {
     ctx.setTransform(dpr, 0, 0, dpr, this.sx * dpr, (this.top + this.sy) * dpr);
 
     if (act === "drift" || (act === "boom" && this.whole)) this.keepsakes.draw(ctx);
-    drawParticles(ctx, atlas, p);
+    drawParticles(ctx, atlas, p, this.hot);
     if (act === "drift") this.runner();
     if (act !== "boom") return;
 

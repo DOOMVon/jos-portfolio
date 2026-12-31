@@ -96,11 +96,14 @@ export function BookPage({
   onOpen: (post: number) => void;
 }) {
   const sketch = page.kind === "sketch";
+  const [read, setRead] = useState(live);
+  if (live && !read) setRead(true);
   return (
     <div
       className={sketch ? "bpage bpage--sketch" : "bpage"}
       data-side={side}
       data-page={page.id}
+      data-read={read}
     >
       {sketch ? (
         <SketchPage

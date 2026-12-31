@@ -1,5 +1,6 @@
-import { getAtlas, textGlyph, type GlyphAtlas } from "./atlas";
+import { getAtlas, goldAtlases, textGlyph, type GlyphAtlas } from "./atlas";
 import { MAX_DPR, PORTRAIT } from "./config";
+import { flake } from "../foil";
 import { smoothFalloff } from "./integrator";
 import { BASE_SIZE } from "./renderer";
 import { Bitmap, Sheet } from "./sheet";
@@ -41,6 +42,8 @@ interface Points {
 }
 
 const DRAW = 1 / 31;
+/** How far a letter has to be from home to take the accent colour, in pixels. */
+const PUSHED = 5;
 
 function blocks(source: Source, cols: number): { rows: number; cells: number[] } {
   const rows = Math.round((cols * source.h) / source.w);
@@ -104,6 +107,7 @@ function shade(
 export class Portrait {
   private ctx: CanvasRenderingContext2D;
   private atlas: GlyphAtlas | null = null;
+  private hot: GlyphAtlas[] = [];
   private source: Source | null = null;
 
   private w = 0;
@@ -226,6 +230,7 @@ export class Portrait {
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.hot = goldAtlases(this.dpr);
     this.inkWidth = 0;
     this.wake();
   }
@@ -573,7 +578,9 @@ export class Portrait {
     for (let n = 0; n < placed; n += 4) {
       const i = this.queue[n];
       ctx.globalAlpha = onLetter(this.queue[n + 3]) * shown;
-      this.letter(ctx, i, this.queue[n + 1], this.queue[n + 2], size);
+      const strayed = Math.abs(this.offX[i]) + Math.abs(this.offY[i]);
+      const pushed = strayed > PUSHED * (0.5 + this.seed[i]);
+      this.letter(ctx, i, this.queue[n + 1], this.queue[n + 2], size, pushed);
     }
     if (paned) this.cutPane(pose);
     ctx.restore();
@@ -688,9 +695,11 @@ export class Portrait {
     i: number,
     x: number,
     y: number,
-    size: number
+    size: number,
+    pushed = false
   ): void {
-    const { atlas } = this;
+    const tone = pushed ? flake(this.seed[i], x * 2, y * 2) : -1;
+    const atlas = this.hot[tone] ?? this.atlas;
     if (!atlas) return;
     let g = this.next[i];
     const written = (this.time - this.wordsAt) / PORTRAIT.rewrite;

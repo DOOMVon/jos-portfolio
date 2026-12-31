@@ -1,9 +1,10 @@
 import { getAtlas, glyphForDepth, type GlyphAtlas } from "./atlas";
 import { PRINT } from "./config";
+import { flake } from "../foil";
 import type { Motion } from "./motions";
 import { Bitmap, Sheet } from "./sheet";
 import { createLoop } from "./ticker";
-import { ink, mono, paper } from "../theme";
+import { golds, ink, mono, paper } from "../theme";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -137,6 +138,9 @@ export class Print {
   private frame = new ImageData(1, 1);
   private pixels = new Uint32Array(1);
   private colour = 0;
+  private hot: number[] = [];
+  /** The share of letters in the accent colour. All of them leave and land without it. */
+  private warmth = 0;
   private dpr = 1;
 
   private playing: {
@@ -184,6 +188,7 @@ export class Print {
     this.count = this.cols * this.rows;
     this.stamps = cutStamps(this.atlas, (width / this.cols) * PRINT.letter * dpr);
     this.colour = toPixel(this.ctx, this.dark ? ink() : paper());
+    this.hot = this.dark ? [] : golds().map((tone) => toPixel(this.ctx, tone));
     this.sheet.resize(this.canvas.width, this.canvas.height);
     this.frame = new ImageData(this.canvas.width, this.canvas.height);
     this.pixels = new Uint32Array(this.frame.data.buffer);
@@ -491,6 +496,7 @@ export class Print {
     const { ctx, from, to, h, motion, go, come } = this;
     if (!to) return;
     const { breaks } = PRINT;
+    this.warmth = PRINT.warmth * Math.sin(Math.PI * clamp01(t));
     this.cool();
     this.wipe();
     ctx.save();
@@ -518,10 +524,16 @@ export class Print {
   }
 
   /** Writes one letter into the frame, by its centre in canvas pixels. */
-  private stamp(index: number, x: number, y: number, light: number): void {
+  private stamp(
+    index: number,
+    x: number,
+    y: number,
+    light: number,
+    colour = this.colour
+  ): void {
     const strength = (light * 256) | 0;
     if (strength < 8) return;
-    const { pixels, colour, canvas } = this;
+    const { pixels, canvas } = this;
     const { w, h, dx, dy, ink: dots } = this.stamps[index];
     const x0 = (x + dx + 0.5) | 0;
     const y0 = (y + dy + 0.5) | 0;
@@ -534,6 +546,12 @@ export class Print {
         if (value > pixels[o] >>> 24) pixels[o] = (value << 24) | colour;
       }
     }
+  }
+
+  private tint(i: number): number {
+    const seed = this.seed[i];
+    const tone = seed < this.warmth ? flake(seed * 9, this.warmth * 260, i) : -1;
+    return this.hot[tone] ?? this.colour;
   }
 
   /** Straight from one picture to the other. */
@@ -562,7 +580,7 @@ export class Print {
         y += (1 - k) * (0.2 + 0.5 * seed[i]) * this.h * dpr;
       }
       const x = edge + (px + 0.5 + ((q % cols) - px) * k) * cw + arc;
-      this.stamp(glyph[i], x, y + arc * (order[p] - 0.5) * 2, shine);
+      this.stamp(glyph[i], x, y + arc * (order[p] - 0.5) * 2, shine, this.tint(i));
     }
   }
 
@@ -625,7 +643,8 @@ export class Print {
         glyph[i],
         edge + (x0 + (x1 - x0) * eased + loose) * cw,
         edge + (y0 + (y1 - y0) * eased) * ch,
-        one.light[i] + (two.light[i] - one.light[i]) * eased
+        one.light[i] + (two.light[i] - one.light[i]) * eased,
+        this.tint(i)
       );
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { fetchLeaf } from "@/lib/foil";
 import type { Sketch, Tool } from "@/lib/sketch/sketch";
 import { savedLines, saveLines } from "@/lib/sketch/store";
 
@@ -60,6 +61,7 @@ export function SketchCanvas({
       const [{ createSketch }] = await Promise.all([
         import("@/lib/sketch/scenes"),
         document.fonts.ready,
+        fetchLeaf(),
       ]);
       if (cancelled) return;
       if (!sketchRef.current) {

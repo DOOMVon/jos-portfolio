@@ -2,6 +2,13 @@
   /* Every other shade is mixed from these two. */
   --bg: #181816;
   --fg: #f5f5f0;
+  /* Gold, only for what a visitor touches, throws, draws or should press. Never as text
+     on paper, where it cannot be read. Letters glint between the three, and anything
+     larger is foil, from lib/foil.ts. White text needs the deep one behind it. */
+  --accent-deep: #8b6317;
+  --accent-shade: #c2982f;
+  --accent: #dcb844;
+  --accent-light: #fbee9c;
 
   /* Paper on ink */
   --fg-metadata: color-mix(in srgb, var(--fg) 62%, transparent);
@@ -17,6 +24,8 @@
   --shadow-tint: 8 8 6;
   --shadow-tile: 0 18px 40px -14px rgb(var(--shadow-tint) / 0.72);
   --shadow-card: 0 28px 56px -18px rgb(var(--shadow-tint) / 0.85);
+  --shadow-pressed:
+    0 1px 1px rgb(var(--shadow-tint) / 0.6), 0 0 5px rgb(var(--shadow-tint) / 0.4);
 
   --font-display:
     var(--font-geist-sans), "Neue Haas Grotesk Display", "Helvetica Neue", Helvetica,
@@ -36,8 +45,8 @@
   --tracking-hero: -0.03em;
   --tracking-utility: 0.06em;
   --weight-utility: 500;
-  /* Dark text on paper looks thinner than the same text the other way round. */
-  --weight-on-paper: 600;
+  /* The grain eats into thin strokes. */
+  --weight-on-foil: 600;
 
   --grid: 8px;
   --margin: clamp(20px, 4vw, 56px);

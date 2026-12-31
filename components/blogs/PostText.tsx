@@ -12,15 +12,18 @@ export function PostText({
     <p className={className} key={i}>
       {typeof paragraph === "string"
         ? paragraph
-        : paragraph.map((part) =>
-            typeof part === "string" ? (
-              part
+        : paragraph.map((part) => {
+            if (typeof part === "string") return part;
+            return "mark" in part ? (
+              <mark key={part.mark} className="bpage__mark">
+                {part.mark}
+              </mark>
             ) : (
               <Link key={part.href} className="bpage__link" href={part.href}>
                 {part.text}
               </Link>
-            )
-          )}
+            );
+          })}
     </p>
   ));
 }

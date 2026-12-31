@@ -1,5 +1,6 @@
 import { ATLAS_FONT_PX } from "./config";
 import type { GlyphAtlas } from "./atlas";
+import { flake } from "../foil";
 import type { ParticleBuffer } from "./particles";
 
 export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
@@ -8,10 +9,15 @@ export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
 const INK_W = 0.5;
 const INK_H = 0.75;
 
+/** A letter has one colour or the other, so they turn one by one and never look muddy. */
+export const isHot = (heat: number, seed: number) => heat > 0.12 + seed * 0.8;
+
 export function drawParticles(
   ctx: CanvasRenderingContext2D,
   atlas: GlyphAtlas,
-  p: ParticleBuffer
+  p: ParticleBuffer,
+  /** The same letters in gold, a sheet for every tone. */
+  hot: GlyphAtlas[] = []
 ): void {
   const cell = atlas.cell;
   const cols = atlas.cols;
@@ -33,6 +39,10 @@ export function drawParticles(
     const h = BASE_SIZE * p.scale[i] * INK_H;
 
     ctx.globalAlpha = a > 1 ? 1 : a;
+    const tone = isHot(p.heat[i], p.seed[i])
+      ? flake(p.seed[i], p.x[i], p.y[i], p.rot[i])
+      : -1;
+    const { canvas } = hot[tone] ?? atlas;
 
     const rot = p.rot[i];
     if (rot > 0.002 || rot < -0.002) {
@@ -40,7 +50,7 @@ export function drawParticles(
       const cos = Math.cos(rot) * base.a;
       const sin = Math.sin(rot) * base.a;
       ctx.setTransform(cos, sin, -sin, cos, p.x[i] * base.a + base.e, p.y[i] * base.a + base.f);
-      ctx.drawImage(atlas.canvas, sx, sy, inkW, inkH, -w / 2, -h / 2, w, h);
+      ctx.drawImage(canvas, sx, sy, inkW, inkH, -w / 2, -h / 2, w, h);
       turned = true;
     } else {
       if (turned) {
@@ -48,7 +58,7 @@ export function drawParticles(
         turned = false;
       }
       ctx.drawImage(
-        atlas.canvas,
+        canvas,
         sx,
         sy,
         inkW,

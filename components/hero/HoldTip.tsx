@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { Foil } from "@/components/common/Foil";
 import { createLoop } from "@/lib/glyph/ticker";
 import { useScramble } from "@/lib/scramble";
 
@@ -132,6 +133,7 @@ export const HoldTip = forwardRef<HoldTipHandle, Props>(function HoldTip(
       {...rest}
     >
       <span className="tip__body">
+        <Foil />
         <span ref={label as React.RefObject<HTMLSpanElement>}>{text}</span>
       </span>
     </button>

@@ -1,4 +1,5 @@
 import { ATLAS_FONT_PX, ATLAS_WEIGHTS, CHARSET } from "./config";
+import { golds, mono } from "../theme";
 
 export interface GlyphAtlas {
   canvas: HTMLCanvasElement;
@@ -77,6 +78,10 @@ export function getAtlas(
   }
   return atlas;
 }
+
+/** The same letters in every tone of the accent colour. */
+export const goldAtlases = (dpr: number): GlyphAtlas[] =>
+  golds().map((tone) => getAtlas(mono(), tone, dpr));
 
 export function glyphForDepth(
   atlas: GlyphAtlas,

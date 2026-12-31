@@ -2,6 +2,7 @@ import { getAtlas, textGlyph, type GlyphAtlas } from "../glyph/atlas";
 import { ATLAS_FONT_PX, CHARSET, MAX_DPR } from "../glyph/config";
 import { BASE_SIZE } from "../glyph/renderer";
 import { createLoop } from "../glyph/ticker";
+import { leaf } from "../foil";
 import { ink, mono, paper } from "../theme";
 import { did } from "../visit";
 
@@ -63,6 +64,7 @@ const GAP = 18;
 const DOT = 1.7;
 const SEGMENT = 5;
 const RUBBER = 17;
+const MARKER = 17;
 const RIPPLE_S = 1.1;
 const FLIGHT_S = 0.95;
 /** How long the page shows its own ending before it is your turn. */
@@ -606,29 +608,21 @@ export class Sketch {
   private paintLines(): void {
     const { ctx, clock, thread } = this;
     const strength = 1 - this.faded * 0.86;
-    ctx.strokeStyle = ink();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    this.highlight(strength);
+    if (!thread) return;
+    ctx.strokeStyle = ink();
     ctx.lineWidth = 1.8;
     for (const { pts } of this.lines) {
       if (pts.length < 4) continue;
-      ctx.globalAlpha = (thread ? 0.16 : 1) * strength;
-      ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-      ctx.stroke();
-      if (!thread) continue;
+      ctx.globalAlpha = 0.16 * strength;
+      this.trace(pts, 0);
+      if (this.current?.pts !== pts) continue;
       // The end of a line is still pencil. Behind it, the words arrive.
-      const tail = Math.max(0, pts.length - 14);
-      ctx.globalAlpha = this.current?.pts === pts ? 0.9 : 0;
-      if (ctx.globalAlpha > 0) {
-        ctx.beginPath();
-        ctx.moveTo(pts[tail], pts[tail + 1]);
-        for (let i = tail + 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-        ctx.stroke();
-      }
+      ctx.globalAlpha = 0.9;
+      this.trace(pts, Math.max(0, pts.length - 14));
     }
-    if (!thread) return;
     for (const line of this.lines) {
       for (let i = 0; i < line.letters.length; i++) {
         const { x, y, angle, at } = line.letters[i];
@@ -646,6 +640,33 @@ export class Sketch {
         );
       }
     }
+  }
+
+  private trace(pts: number[], from: number): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.moveTo(pts[from], pts[from + 1]);
+    for (let i = from + 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    ctx.stroke();
+  }
+
+  /** The foil under every line. One stroke for all, so it is even where they cross. */
+  private highlight(strength: number): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    for (const { pts } of this.lines) {
+      if (pts.length < 4) continue;
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    }
+    ctx.save();
+    // What is drawn beneath stays readable, as under a real marker.
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = strength;
+    ctx.strokeStyle = leaf(ctx);
+    ctx.lineWidth = MARKER;
+    ctx.stroke();
+    ctx.restore();
   }
 
   private paintVerse(): void {

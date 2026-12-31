@@ -27,6 +27,20 @@ export function easeAlphaStep(
   }
 }
 
+/** Speed heats a letter up, and it cools once it slows down. In pixels a second. */
+const WARM_FROM = 90;
+const HOT_AT = 650;
+const COOLING = 6;
+
+export function warm(p: ParticleBuffer, dt: number): void {
+  const left = Math.exp(-dt * COOLING);
+  for (let i = 0; i < p.count; i++) {
+    const speed = Math.sqrt(p.vx[i] * p.vx[i] + p.vy[i] * p.vy[i]);
+    const heat = Math.min(1, (speed - WARM_FROM) / (HOT_AT - WARM_FROM));
+    p.heat[i] = Math.max(p.heat[i] * left, heat);
+  }
+}
+
 export function smoothFalloff(distance: number, radius: number): number {
   if (distance >= radius) return 0;
   const n = 1 - distance / radius;

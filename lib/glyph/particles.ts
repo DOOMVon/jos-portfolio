@@ -27,6 +27,8 @@ export interface ParticleBuffer {
   seed: Float32Array;
   u: Float32Array;
   depth: Float32Array;
+  /** From 0 to 1. The warmer the letters, the more of them are in the accent colour. */
+  heat: Float32Array;
 }
 
 export function createParticles(capacity: number): ParticleBuffer {
@@ -54,6 +56,7 @@ export function createParticles(capacity: number): ParticleBuffer {
     seed: f(),
     u: f(),
     depth: f(),
+    heat: f(),
   };
 
   for (let i = 0; i < capacity; i++) {
@@ -71,4 +74,5 @@ export function resetMotion(p: ParticleBuffer): void {
   p.vrot.fill(0);
   p.rot.fill(0);
   p.hit.fill(0);
+  p.heat.fill(0);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Foil } from "@/components/common/Foil";
 import { EMAIL } from "@/lib/contacts/content";
 
 const HREF = `mailto:${EMAIL.address}?subject=${encodeURIComponent(
@@ -36,6 +37,7 @@ export function EmailButtons() {
     <div className="mail">
       <div className="mail__row">
         <a className="button button--full" href={HREF}>
+          <Foil />
           EMAIL ME
           <span aria-hidden="true">&#8599;</span>
         </a>

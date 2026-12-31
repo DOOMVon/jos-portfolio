@@ -91,6 +91,8 @@ export const HOLD = {
   minCharge: 0.14,
   gatherSpeed: 1500,
   gatherTime: 0.5,
+  /** How warm the ball gets while it charges. The one at the end gets hotter. */
+  glow: 0.85,
   radius: 200,
   burst: 1150,
   gravity: 1700,
@@ -180,6 +182,8 @@ export const PRINT = {
   stagger: 0.16,
   /** How wide the letters swing on their way, as a share of the picture. */
   swing: 0.16,
+  /** The most letters in the accent colour, halfway through a change. */
+  warmth: 0.42,
   /** Head start of the first letters on the last, towards or from a shape. */
   lag: 0.08,
   /** The hole the pointer makes: its radius, how fast it closes, and how far letters move. */

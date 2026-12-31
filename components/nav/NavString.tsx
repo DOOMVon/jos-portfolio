@@ -11,6 +11,8 @@ export interface NavStringHandle {
 }
 
 const STEP = 1 / 120;
+/** The coloured end of the progress line, as a share of the whole. */
+const TIP = 0.028;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -19,8 +21,8 @@ function clamp(v: number, lo: number, hi: number): number {
 export const NavString = forwardRef<NavStringHandle, { still: boolean }>(
   function NavString({ still }, handle) {
     const svgRef = useRef<SVGSVGElement>(null);
-    const lineRef = useRef<SVGPathElement>(null);
     const readRef = useRef<SVGPathElement>(null);
+    const tipRef = useRef<SVGPathElement>(null);
     const api = useRef<NavStringHandle>({ strike: () => {}, y: () => 0 });
 
     useImperativeHandle(handle, () => ({
@@ -30,13 +32,16 @@ export const NavString = forwardRef<NavStringHandle, { still: boolean }>(
 
     useEffect(() => {
       const read = readRef.current;
-      if (!read) return;
+      const tip = tipRef.current;
+      if (!read || !tip) return;
       let travel = 1;
       let shown = "";
       const fill = () => {
-        const share = clamp(window.scrollY / travel, 0, 1).toFixed(3);
+        const at = clamp(window.scrollY / travel, 0, 1);
+        const share = at.toFixed(3);
         if (share === shown) return;
         shown = share;
+        tip.style.strokeDasharray = `0 ${Math.max(0, at - TIP).toFixed(3)} ${TIP} 2`;
         read.style.strokeDasharray = `${share} 2`;
         read.style.opacity = share === "0.000" ? "0" : "1";
       };
@@ -60,9 +65,8 @@ export const NavString = forwardRef<NavStringHandle, { still: boolean }>(
 
     useEffect(() => {
       const svg = svgRef.current;
-      const line = lineRef.current;
-      const read = readRef.current;
-      if (!svg || !line || !read) return;
+      if (!svg) return;
+      const paths = svg.querySelectorAll("path");
 
       let width = 0;
       let nodes = 0;
@@ -86,16 +90,13 @@ export const NavString = forwardRef<NavStringHandle, { still: boolean }>(
           ).toFixed(2)}`;
         }
         d += `L${width} 0.5`;
-        line.setAttribute("d", d);
-        read.setAttribute("d", d);
+        for (const path of paths) path.setAttribute("d", d);
       };
 
       const rest = () => {
         u.fill(0);
         v.fill(0);
-        const d = `M0 0.5L${width} 0.5`;
-        line.setAttribute("d", d);
-        read.setAttribute("d", d);
+        for (const path of paths) path.setAttribute("d", `M0 0.5L${width} 0.5`);
         svg.dataset.moving = "false";
       };
 
@@ -196,8 +197,9 @@ export const NavString = forwardRef<NavStringHandle, { still: boolean }>(
 
     return (
       <svg ref={svgRef} className="nav__string" aria-hidden="true">
-        <path ref={lineRef} className="nav__line" />
+        <path className="nav__line" />
         <path ref={readRef} className="nav__read" pathLength={1} />
+        <path ref={tipRef} className="nav__tip" pathLength={1} />
       </svg>
     );
   }

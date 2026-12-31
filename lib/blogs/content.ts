@@ -1,5 +1,5 @@
-/** Part of a paragraph. */
-export type Passage = string | { text: string; href: string };
+/** Part of a paragraph: plain, a link, or marked. One marked sentence a post is enough. */
+export type Passage = string | { text: string; href: string } | { mark: string };
 export type Paragraph = string | Passage[];
 
 export interface BlogPost {
@@ -34,7 +34,11 @@ export const POSTS: BlogPost[] = [
         { text: "Some of my better projects", href: "/#works" },
         " only exist because a deadline forced them into being, and that pressure is hard to reproduce on your own.",
       ],
-      "What changed is the reason. Winning isn't enough on its own anymore. Before I join something now I want to know whether there's a real problem underneath it, whether I'll learn something I'd actually keep, and what happens to the project the day after the presentation.",
+      [
+        "What changed is the reason. ",
+        { mark: "Winning isn't enough on its own anymore." },
+        " Before I join something now I want to know whether there's a real problem underneath it, whether I'll learn something I'd actually keep, and what happens to the project the day after the presentation.",
+      ],
       "Most of them stop there. The ones that don't are the ones I care about.",
     ],
   },
@@ -52,7 +56,10 @@ export const POSTS: BlogPost[] = [
       "Hearing comes first, and it's the part I used to skip. It's tempting to listen for thirty seconds, recognise a familiar shape, and start sketching screens. Usually that solves the wrong problem.",
       "Seeking is where the engineering lives, turning something messy into a system that holds. It's also the part that can quietly become the whole project.",
       "Impact is the question I keep returning to: what's actually different for the person on the other end? Software can work perfectly and still change nothing.",
-      "I don't want to start by asking what I can build. The better question is what's worth building.",
+      [
+        "I don't want to start by asking what I can build. ",
+        { mark: "The better question is what's worth building." },
+      ],
     ],
   },
   {
@@ -70,7 +77,10 @@ export const POSTS: BlogPost[] = [
       "Those still matter. But the ideas I end up using rarely arrive from there.",
       "A film changes how I think about pacing something. A song puts me in the right state to see a problem differently. A conversation with someone who has never written code exposes an assumption I didn't know I was making. Meeting people outside the field mostly changes the questions I ask, which turns out to matter more than the answers I already had.",
       "The idea itself might be mine. What triggered it usually isn't, and it usually came from somewhere unrelated.",
-      "Knowledge isn't only what you know. It changes what you're able to notice.",
+      [
+        "Knowledge isn't only what you know. ",
+        { mark: "It changes what you're able to notice." },
+      ],
     ],
   },
   {
@@ -86,7 +96,11 @@ export const POSTS: BlogPost[] = [
     content: [
       "The stereotype about programmers sitting still all day exists for a reason, and I have been that reason.",
       "Programming is strange in that it keeps my brain fully occupied while my body does almost nothing. Hours pass. I solve something genuinely hard and move about four metres.",
-      "So I made movement deliberate instead of accidental. Gym around five times a week, at least six thousand steps a day, getting up from the desk even when the problem is right there and I'm close.",
+      [
+        "So ",
+        { mark: "I made movement deliberate instead of accidental." },
+        " Gym around five times a week, at least six thousand steps a day, getting up from the desk even when the problem is right there and I'm close.",
+      ],
       "The step count is the useful one. It's low enough that I can't really excuse missing it, which is the point.",
       "I spend most of my time building software that's supposed to hold up over time. It seemed reasonable to apply the same standard to the person building it.",
     ],
@@ -106,7 +120,10 @@ export const POSTS: BlogPost[] = [
       "What I don't want is for it to take over the part that should stay mine.",
       "The things I pay more attention to now: understanding the actual problem, designing how the system fits together, reasoning about trade-offs, and telling when a confident-looking answer is wrong. That last one matters more than I expected.",
       "Competitive programming and writing code quickly still matter, partly for those same reasons. I just don't think raw coding ability is the whole definition anymore.",
-      "AI is very good at generating things. Deciding what's worth making is still on us.",
+      [
+        "AI is very good at generating things. ",
+        { mark: "Deciding what's worth making is still on us." },
+      ],
     ],
   },
 ];
