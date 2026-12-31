@@ -4,7 +4,7 @@
   --fg: #f5f5f0;
   /* Gold, only for what a visitor touches, throws, draws or should press. Never as text
      on paper, where it cannot be read. Letters glint between the three, and anything
-     larger is foil, from lib/foil.ts. White text needs the deep one behind it. */
+     larger is foil, from lib/foil.ts. The deep one is there until the foil is. */
   --accent-deep: #8b6317;
   --accent-shade: #c2982f;
   --accent: #dcb844;

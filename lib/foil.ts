@@ -27,10 +27,8 @@ const TONES = new Uint32Array(256).map((_, at) => {
   return (255 << 24) | (b << 16) | (g << 8) | r;
 });
 
-/** Behind the white text the foil stays this deep, where white has a contrast of 4.5 or more. */
-const BEHIND = 97;
-/** How far from the text the light may be at its brightest again, in pixels. */
-const CLEAR = 13;
+/** Its shade is still gold, not brown. */
+const DARKEST = 126;
 const BEVEL = 1.5;
 const SPAN = 256;
 const WRAP = SPAN - 1;
@@ -79,8 +77,6 @@ export function layFoil(canvas: HTMLCanvasElement, still: boolean): () => void {
   let across = new Float32Array(0);
   let down = new Float32Array(0);
   let shade = new Float32Array(0);
-  /** The brightest each pixel may get. */
-  let limit = new Float32Array(0);
   let [x, y] = [0.22, -0.12];
   let [toX, toY] = [x, y];
 
@@ -88,8 +84,8 @@ export function layFoil(canvas: HTMLCanvasElement, still: boolean): () => void {
     for (let i = 0; i < pixels.length; i++) {
       const u = across[i] - x * 1.15;
       const v = down[i] - y * 1.5;
-      const level = shade[i] + 164 / (1 + u * u * 2.3 + v * v * 6.8);
-      pixels[i] = TONES[level < 0 ? 0 : level > limit[i] ? limit[i] | 0 : level | 0];
+      const level = shade[i] + 142 / (1 + u * u * 2.3 + v * v * 6.8);
+      pixels[i] = TONES[level < DARKEST ? DARKEST : level > 255 ? 255 : level | 0];
     }
     pen.putImageData(frame, 0, 0);
   };
@@ -105,10 +101,6 @@ export function layFoil(canvas: HTMLCanvasElement, still: boolean): () => void {
     across = new Float32Array(width * height);
     down = new Float32Array(width * height);
     shade = new Float32Array(width * height);
-    limit = new Float32Array(width * height);
-    const style = getComputedStyle(canvas.parentElement!);
-    const besideText = w / 2 - parseFloat(style.paddingLeft);
-    const aboveText = parseFloat(style.fontSize) * 0.42;
     const long = Math.max(w, h * 1.6);
     const edge = BEVEL * dpr;
     for (let i = 0; i < pixels.length; i++) {
@@ -121,17 +113,7 @@ export function layFoil(canvas: HTMLCanvasElement, still: boolean): () => void {
         Math.sin(cx * 0.013 - cy * 0.04 + 2) * 0.14;
       across[i] = ((cx - w / 2) / long) * 1.15 + lean[g];
       down[i] = (cy / h - 0.5) * 1.5 + fold + lean[g + 1];
-      const speck = lean[g] * 46 - lean[g + 1] * 34;
-      shade[i] = 88 + speck;
-      const away = Math.hypot(
-        Math.max(0, Math.abs(cx - w / 2) - besideText),
-        Math.max(0, Math.abs(cy - h / 2) - aboveText)
-      );
-      const open = Math.min(1, away / CLEAR);
-      limit[i] = Math.min(
-        255,
-        BEHIND + speck * 0.3 + open * open * (3 - 2 * open) * 152
-      );
+      shade[i] = 104 + lean[g] * 46 - lean[g + 1] * 34;
       // Pressed edges: the top and left catch the light, the others lose it.
       const lit = Math.min(px, py);
       const dark = Math.min(width - 1 - px, height - 1 - py);
