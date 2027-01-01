@@ -10,7 +10,7 @@ import { createLoop } from "@/lib/glyph/ticker";
 import { useCount } from "@/lib/header";
 import { useReducedMotion } from "@/lib/media";
 import { useScramble } from "@/lib/scramble";
-import { paper } from "@/lib/theme";
+import { Daylight } from "./Daylight";
 import { NavString, type NavStringHandle } from "./NavString";
 
 const useIsomorphicLayoutEffect =
@@ -179,6 +179,8 @@ export function Nav() {
     };
     const onPointer = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
+      // The ribbon would jump away with the line it hangs from.
+      if ((event.target as Element).closest?.(".ribbon")) return;
       const near = event.clientY < (hovering ? FOLD_BELOW : OPEN_ABOVE);
       if (near === hovering) return;
       hovering = near;
@@ -221,7 +223,7 @@ export function Nav() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (reducedMotion || !canvas) return;
-    const surface = new GlyphSurface(canvas, { capacity: 700, color: paper() });
+    const surface = new GlyphSurface(canvas, { capacity: 700 });
     const decode = new DecodeBehaviour();
     const samples = new Map<string, MaskSample>();
     surface.mount();
@@ -324,6 +326,10 @@ export function Nav() {
     };
   }, [header]);
 
+  const strike = useCallback(
+    (x: number, speed: number) => stringRef.current?.strike(x, speed),
+    []
+  );
   const title = ITEMS.find((item) => item.target === active)?.title;
 
   return (
@@ -361,6 +367,7 @@ export function Nav() {
         </span>
       </button>
       <NavString ref={stringRef} still={reducedMotion} />
+      <Daylight strike={strike} />
     </nav>
   );
 }

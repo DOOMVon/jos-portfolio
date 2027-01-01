@@ -9,7 +9,7 @@ import { printedLetters, spots } from "@/lib/glyph/spots";
 import { GlyphSurface } from "@/lib/glyph/surface";
 import { NAMES, STORY, type Block } from "@/lib/malvin/content";
 import { useScramble } from "@/lib/scramble";
-import { paper } from "@/lib/theme";
+import { ink } from "@/lib/theme";
 
 interface Printed {
   node: HTMLSpanElement;
@@ -97,7 +97,7 @@ export function InfoBlock({
     const root = rootRef.current;
     if (reducedMotion || !canvas || !root) return;
 
-    const surface = new GlyphSurface(canvas, { capacity: 1, color: paper() });
+    const surface = new GlyphSurface(canvas, { capacity: 1, color: ink() });
     const act = ACTS[block.id]();
     act.onHome = () => {
       root.dataset.live = "false";

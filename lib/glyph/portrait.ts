@@ -1,11 +1,11 @@
-import { getAtlas, goldAtlases, textGlyph, type GlyphAtlas } from "./atlas";
+import { frontAtlas, goldAtlases, textGlyph, type GlyphAtlas } from "./atlas";
 import { MAX_DPR, PORTRAIT } from "./config";
 import { flake } from "../foil";
 import { smoothFalloff } from "./integrator";
 import { BASE_SIZE } from "./renderer";
 import { Bitmap, Sheet } from "./sheet";
 import { createLoop } from "./ticker";
-import { ink, mono, paper } from "../theme";
+import { back, isDay, onLight } from "../theme";
 
 export interface Box {
   x: number;
@@ -88,7 +88,8 @@ function shade(
   lx: number,
   ly: number,
   shape: number,
-  melt: number
+  melt: number,
+  day: boolean
 ): number {
   const { ambient, gain, lamp } = PORTRAIT;
   const ax = lx - u;
@@ -98,6 +99,8 @@ function shade(
   let light =
     (tone * (ambient + d * (1.35 - ambient)) + (0.05 + 0.2 * d * d) * (1 - tone)) *
     gain;
+  // Ink on a light page has to lie where the face is dark.
+  if (day) light = 1 - Math.min(1, light);
   const edge = Math.min((1 - v) / 0.16, Math.min(u, 1 - u) / 0.2);
   if (edge < 1) light *= 1 - melt * (1 - edge);
   return light > 1 ? 1 : light;
@@ -218,6 +221,7 @@ export class Portrait {
   }
 
   destroy(): void {
+    this.dimmer();
     this.loop.sleep();
     this.source = null;
   }
@@ -229,7 +233,7 @@ export class Portrait {
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.atlas = frontAtlas(this.dpr);
     this.hot = goldAtlases(this.dpr);
     this.inkWidth = 0;
     this.wake();
@@ -479,6 +483,10 @@ export class Portrait {
   };
 
   private loop = createLoop(this.tick);
+  private dimmer = onLight(() => {
+    this.inkWidth = 0;
+    this.wake();
+  });
 
   /** Returns true while the opening in the photo is still changing. */
   private openPane(dt: number): boolean {
@@ -552,7 +560,7 @@ export class Portrait {
     }
     ctx.imageSmoothingQuality = "high";
     if (paned && card) {
-      ctx.fillStyle = ink();
+      ctx.fillStyle = back();
       ctx.fillRect(card.x, card.y, card.w, card.h);
     }
 
@@ -591,6 +599,7 @@ export class Portrait {
     const { frame, land, melt } = pose;
     const shape = frame.h / frame.w;
     const flying = this.formed < 1;
+    const day = isDay();
     let queued = 0;
 
     for (let i = 0; i < this.count; i++) {
@@ -627,7 +636,8 @@ export class Portrait {
         this.lampX,
         this.lampY,
         shape,
-        melt
+        melt,
+        day
       );
       light = 0.6 + (light - 0.6) * arrived;
       if (light < 0.05) continue;
@@ -645,6 +655,7 @@ export class Portrait {
     const under = this.under.alpha;
     const glow = this.glow.alpha;
     const shape = pose.frame.h / pose.frame.w;
+    const day = isDay();
     const strength = 255 * (PORTRAIT.under + 0.4 * (1 - this.cols / PORTRAIT.maxCols));
     for (let i = 0; i < points; i++) {
       const at = pixel[i];
@@ -658,7 +669,8 @@ export class Portrait {
         this.lampX,
         this.lampY,
         shape,
-        pose.melt
+        pose.melt,
+        day
       );
       const held = hold ? hold[above[i]] : 1;
       under[at * 4 + 3] = light * Math.sqrt(light) * strength * held;

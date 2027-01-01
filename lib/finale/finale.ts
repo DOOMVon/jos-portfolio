@@ -1,5 +1,5 @@
 import {
-  getAtlas,
+  frontAtlas,
   goldAtlases,
   glyphForDepth,
   textGlyph,
@@ -14,7 +14,7 @@ import { sampleElements, sampleText, type MaskSample } from "../glyph/targets/te
 import { createLoop } from "../glyph/ticker";
 import type { HeaderHandle } from "../header";
 import { drawFigure } from "../sketch/figure";
-import { ink, mono, paper, token } from "../theme";
+import { back, front, mono, onLight, token } from "../theme";
 import { did } from "../visit";
 import { clamp, Keepsakes, mix, smooth, type Ball, type Quiet } from "./keepsakes";
 import { boomAt, rollAt } from "./score";
@@ -119,6 +119,7 @@ export class Finale {
   private atlas: GlyphAtlas | null = null;
   private hot: GlyphAtlas[] = [];
   private loop = createLoop((now, dt) => this.frame(now, dt));
+  private dimmer = onLight(() => this.loop.wake());
   private keepsakes = new Keepsakes();
 
   private w = 1;
@@ -246,6 +247,7 @@ export class Finale {
   }
 
   destroy(): void {
+    this.dimmer();
     this.loop.sleep();
     this.parts.header()?.restore();
     this.parts.shaker.style.transform = "";
@@ -352,7 +354,7 @@ export class Finale {
     this.dpr = Math.min(this.sharp, window.devicePixelRatio || 1);
     canvas.width = Math.round(canvas.clientWidth * this.dpr);
     canvas.height = Math.round(canvas.clientHeight * this.dpr);
-    this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.atlas = frontAtlas(this.dpr);
     this.hot = goldAtlases(this.dpr);
     this.top = parts.stage.getBoundingClientRect().top;
 
@@ -1171,7 +1173,7 @@ export class Finale {
     ctx.globalAlpha = 1;
     const ring = t / 0.75;
     if (ring < 1) {
-      ctx.strokeStyle = paper();
+      ctx.strokeStyle = front();
       ctx.globalAlpha = (1 - ring) * (1 - ring) * 0.8 * power;
       ctx.lineWidth = 1 + 9 * (1 - ring);
       ctx.beginPath();
@@ -1189,7 +1191,7 @@ export class Finale {
     if (flash > 0.01) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = flash;
-      ctx.fillStyle = paper();
+      ctx.fillStyle = front();
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     ctx.globalAlpha = 1;
@@ -1209,7 +1211,7 @@ export class Finale {
     const dx = x - ball.x;
     const dy = y - tall * 0.5 - ball.y;
     const left = 1 - taken;
-    const colour = paper();
+    const colour = front();
     ctx.globalAlpha = smooth((near - 0.3) / 0.3) * (1 - smooth((taken - 0.8) / 0.16));
     drawFigure(
       ctx,
@@ -1224,7 +1226,7 @@ export class Finale {
         turn: taken * taken * 11,
       },
       colour,
-      ink()
+      back()
     );
     ctx.globalAlpha = 1;
   }

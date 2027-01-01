@@ -8,7 +8,7 @@ import { PRINT } from "@/lib/glyph/config";
 import { MOTIONS } from "@/lib/glyph/motions";
 import { isReady, Print } from "@/lib/glyph/print";
 import { printedLetters, spots } from "@/lib/glyph/spots";
-import { paper } from "@/lib/theme";
+import { front } from "@/lib/theme";
 import { PROJECTS } from "@/lib/works/content";
 import { WorkLinks } from "./WorkLinks";
 
@@ -107,7 +107,7 @@ export function StorySheet({
       card={picture}
       letters={letters}
       lettersNow={lettersNow}
-      lettersFrom={paper()}
+      lettersFrom={front()}
       onClosed={onClosed}
       reducedMotion={reducedMotion}
     >

@@ -1,4 +1,4 @@
-import { token } from "../theme";
+import { paper, token } from "../theme";
 
 /** Pixels per millimetre in public/badge. */
 const SHARP = 11.2;
@@ -158,7 +158,7 @@ export class Strap {
       }
       const glint = Math.exp(-(((turn + 0.32) / 0.13) ** 2)) * 0.2 * (1 - dim);
       if (glint > 0.01) {
-        ctx.fillStyle = token("--fg", "#f5f5f0");
+        ctx.fillStyle = paper();
         ctx.globalAlpha = glint;
         ctx.fillRect(-wide / 2, -0.4, wide, long + 0.8);
         ctx.globalAlpha = 1;

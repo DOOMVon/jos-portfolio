@@ -1,7 +1,7 @@
 import { Badges, type BadgeParts } from "../contacts/badges";
 import { savePass, type Visit } from "../contacts/pass";
 import { inSight } from "../media";
-import { ink } from "../theme";
+import { back } from "../theme";
 import { Finale, type Parts } from "./finale";
 import { Sound } from "./sound";
 
@@ -153,7 +153,7 @@ export class Stage {
     if (!photo || !pen) return;
     const w = Math.min(from.width, from.height * 1.5) * 0.92;
     const h = (w * photo.height) / photo.width;
-    pen.fillStyle = ink();
+    pen.fillStyle = back();
     pen.fillRect(0, 0, photo.width, photo.height);
     pen.drawImage(
       from,

@@ -1,31 +1,37 @@
 :root {
-  /* Every other shade is mixed from these two. */
-  --bg: #181816;
-  --fg: #f5f5f0;
+  /* The two materials. A notebook page is paper and a cover is ink, in any light. */
+  --ink: #181816;
+  --paper: #f5f5f0;
+  /* What the page is printed on and in. Every other shade is mixed from these. */
+  --bg: var(--ink);
+  --fg: var(--paper);
+  --scheme: dark;
+
   /* Gold, only for what a visitor touches, throws, draws or should press. Never as text
-     on paper, where it cannot be read. Letters glint between the three, and anything
-     larger is foil, from lib/foil.ts. The deep one is there until the foil is. */
+     on paper, where it cannot be read. Letters glint between the three accents, and
+     anything larger is foil, from lib/foil.ts. The deep one is there until the foil is. */
+  --gold: #dcb844;
   --accent-deep: #8b6317;
   --accent-shade: #c2982f;
-  --accent: #dcb844;
+  --accent: var(--gold);
   --accent-light: #fbee9c;
 
-  /* Paper on ink */
   --fg-metadata: color-mix(in srgb, var(--fg) 62%, transparent);
-  --fg-muted: color-mix(in srgb, var(--fg) 42%, transparent);
   --hairline: color-mix(in srgb, var(--fg) 14%, transparent);
   --highlight: color-mix(in srgb, var(--fg) 8%, transparent);
 
-  /* Ink on paper */
-  --ink-metadata: color-mix(in srgb, var(--bg) 72%, transparent);
-  --ink-rule: color-mix(in srgb, var(--bg) 34%, transparent);
-  --ink-ruling: color-mix(in srgb, var(--bg) 14%, transparent);
+  --paper-metadata: color-mix(in srgb, var(--paper) 62%, transparent);
+  --ink-metadata: color-mix(in srgb, var(--ink) 72%, transparent);
+  --ink-rule: color-mix(in srgb, var(--ink) 34%, transparent);
+  --ink-ruling: color-mix(in srgb, var(--ink) 14%, transparent);
 
-  --shadow-tint: 8 8 6;
+  /* Of a dark thing on itself, and of anything on the page. */
+  --shadow-ink: 8 8 6;
+  --shadow-tint: var(--shadow-ink);
   --shadow-tile: 0 18px 40px -14px rgb(var(--shadow-tint) / 0.72);
   --shadow-card: 0 28px 56px -18px rgb(var(--shadow-tint) / 0.85);
   --shadow-pressed:
-    0 1px 1px rgb(var(--shadow-tint) / 0.6), 0 0 5px rgb(var(--shadow-tint) / 0.4);
+    0 1px 1px rgb(var(--shadow-ink) / 0.6), 0 0 5px rgb(var(--shadow-ink) / 0.4);
 
   --font-display:
     var(--font-geist-sans), "Neue Haas Grotesk Display", "Helvetica Neue", Helvetica,
@@ -90,4 +96,17 @@
   --z-canvas: 2;
   --z-hero-hit: 3;
   --z-overlay: 80;
+}
+
+/* Daylight. A little darker than paper, so that everything made of paper still shows. */
+:root[data-light="day"] {
+  --bg: #ebebe4;
+  --fg: var(--ink);
+  --scheme: light;
+  --accent-shade: #75520f;
+  --accent: #986c14;
+  --accent-light: #c08f20;
+  --fg-metadata: color-mix(in srgb, var(--fg) 72%, transparent);
+  --hairline: color-mix(in srgb, var(--fg) 20%, transparent);
+  --shadow-tint: 62 60 44;
 }

@@ -1,5 +1,5 @@
 import { ATLAS_FONT_PX, ATLAS_WEIGHTS, CHARSET } from "./config";
-import { golds, mono } from "../theme";
+import { front, golds, mono, onLight } from "../theme";
 
 export interface GlyphAtlas {
   canvas: HTMLCanvasElement;
@@ -79,9 +79,39 @@ export function getAtlas(
   return atlas;
 }
 
-/** The same letters in every tone of the accent colour. */
+/** Sheets in a colour that follows the light. */
+const live: Array<{ atlas: GlyphAtlas; colour: () => string }> = [];
+
+function liveAtlas(name: string, colour: () => string, dpr: number): GlyphAtlas {
+  const key = `${name}|${dpr}`;
+  let atlas = cache.get(key);
+  if (!atlas) {
+    atlas = buildAtlas(mono(), colour(), dpr);
+    cache.set(key, atlas);
+    live.push({ atlas, colour });
+  }
+  return atlas;
+}
+
+/** The letters stay where they are on their sheet and only take the other colour. */
+onLight(() => {
+  for (const { atlas, colour } of live) {
+    const { canvas } = atlas;
+    const pen = canvas.getContext("2d");
+    if (!pen) continue;
+    pen.globalCompositeOperation = "source-in";
+    pen.fillStyle = colour();
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.globalCompositeOperation = "source-over";
+  }
+});
+
+/** The letters the page is printed in. */
+export const frontAtlas = (dpr: number): GlyphAtlas => liveAtlas("front", front, dpr);
+
+/** The same letters in every tone of gold. */
 export const goldAtlases = (dpr: number): GlyphAtlas[] =>
-  golds().map((tone) => getAtlas(mono(), tone, dpr));
+  [0, 1, 2].map((tone) => liveAtlas(`gold ${tone}`, () => golds()[tone], dpr));
 
 export function glyphForDepth(
   atlas: GlyphAtlas,

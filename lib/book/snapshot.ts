@@ -1,6 +1,6 @@
 import { leafSheet } from "../foil";
 import { Sheet } from "../glyph/sheet";
-import { accent, ink, paper } from "../theme";
+import { gold, ink, paper } from "../theme";
 
 /** How dark the paper gets towards the spine. As in .bpage::after. */
 const SPINE = [0.16, 0.085, 0.04, 0.012, 0];
@@ -51,7 +51,7 @@ function highlight(
         height
       );
     } else {
-      pen.fillStyle = accent();
+      pen.fillStyle = gold();
       pen.fillRect(x, y, width, height);
     }
     done += width;

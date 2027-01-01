@@ -4,7 +4,7 @@ import { flake } from "../foil";
 import type { Motion } from "./motions";
 import { Bitmap, Sheet } from "./sheet";
 import { createLoop } from "./ticker";
-import { golds, ink, mono, paper } from "../theme";
+import { back, front, golds, ink, isDay, mono, paper } from "../theme";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -156,14 +156,31 @@ export class Print {
   private finger: { image: HTMLImageElement; x: number; y: number } | null = null;
   private touched: HTMLImageElement | null = null;
 
-  /** `dark` prints in ink, for a picture on paper. */
+  /** Prints in ink, so the letters have to be where the picture is dark. */
+  private inked = false;
+
+  /** On paper the letters are ink in any light. On the page they follow it. */
   constructor(
     private canvas: HTMLCanvasElement,
-    private dark = false
+    private onPaper = false
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
+  }
+
+  private mixInk(): void {
+    this.inked = this.onPaper || isDay();
+    this.colour = toPixel(this.ctx, this.onPaper ? ink() : front());
+    this.hot = this.onPaper ? [] : golds().map((tone) => toPixel(this.ctx, tone));
+  }
+
+  /** The light may have changed since the pictures were read. */
+  private adjust(): void {
+    if (this.onPaper || this.inked === isDay()) return;
+    this.mixInk();
+    this.known.clear();
+    this.from = this.to = null;
   }
 
   /** Fits the letters to the picture beneath the canvas. */
@@ -187,8 +204,7 @@ export class Print {
     this.rows = Math.max(1, Math.round((this.cols * height) / width));
     this.count = this.cols * this.rows;
     this.stamps = cutStamps(this.atlas, (width / this.cols) * PRINT.letter * dpr);
-    this.colour = toPixel(this.ctx, this.dark ? ink() : paper());
-    this.hot = this.dark ? [] : golds().map((tone) => toPixel(this.ctx, tone));
+    this.mixInk();
     this.sheet.resize(this.canvas.width, this.canvas.height);
     this.frame = new ImageData(this.canvas.width, this.canvas.height);
     this.pixels = new Uint32Array(this.frame.data.buffer);
@@ -231,7 +247,7 @@ export class Print {
       const range = Math.max(0.2, high - low);
       for (let i = 0; i < count; i++) {
         const lit = clamp01((tone[i] - low) / range);
-        tone[i] = this.dark ? 1 - lit : lit;
+        tone[i] = this.inked ? 1 - lit : lit;
       }
     }
     return tone;
@@ -367,6 +383,7 @@ export class Print {
   /** Reads a picture ahead of time, so the first frame of a change has nothing to do. */
   prepare(image: HTMLImageElement): { tone: Float32Array; order: Uint16Array } | null {
     if (this.count === 0) return null;
+    this.adjust();
     let entry = this.known.get(image);
     if (!entry) {
       const tone = this.read(image);
@@ -383,6 +400,7 @@ export class Print {
     motion: Motion | null = null
   ): void {
     if (!this.atlas) return;
+    this.adjust();
     if (from === this.from && to === this.to && motion === this.motion) return;
     const after = this.prepare(to);
     const before = from ? this.prepare(from) : after;
@@ -510,7 +528,7 @@ export class Print {
     if (from && out < 1) this.cut(from, (cell) => go[cell] < out);
     if (back > 0) this.cut(to, (cell) => come[cell] > back);
     if (motion?.scan && out < 1) {
-      ctx.fillStyle = this.dark ? ink() : paper();
+      ctx.fillStyle = this.onPaper ? ink() : front();
       ctx.fillRect(out * this.w - 1, -8, 2, h + 16);
     }
 
@@ -713,7 +731,7 @@ export class Print {
         0.1 + 0.9 * picture.tone[i]
       );
     }
-    this.mask.flush(this.dark ? paper() : ink());
+    this.mask.flush(this.onPaper ? paper() : back());
     this.spread();
     this.publish();
 

@@ -1,10 +1,10 @@
-import { getAtlas, goldAtlases, glyphForDepth, type GlyphAtlas } from "./atlas";
+import { frontAtlas, goldAtlases, glyphForDepth, type GlyphAtlas } from "./atlas";
 import { HORIZON } from "./config";
 import { flake } from "../foil";
 import { BASE_SIZE, isHot } from "./renderer";
 import { createLoop } from "./ticker";
 import { inSight } from "../media";
-import { mono, paper } from "../theme";
+import { isDay, onLight } from "../theme";
 
 /** Rows are drawn near to far. `ridge` keeps the highest point per column and hides what is behind it. */
 
@@ -107,6 +107,7 @@ export class Horizon {
   }
 
   destroy(): void {
+    this.dimmer();
     this.loop.sleep();
     this.resize.disconnect();
     this.io.disconnect();
@@ -191,7 +192,7 @@ export class Horizon {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ridge = new Float32Array(Math.ceil(this.w / BIN) + 2);
 
-    this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.atlas = frontAtlas(this.dpr);
     this.hot = goldAtlases(this.dpr);
 
     const box = canvas.getBoundingClientRect();
@@ -293,6 +294,9 @@ export class Horizon {
   };
 
   private loop = createLoop(this.tick);
+  private dimmer = onLight(() => {
+    if (this.rising) this.draw();
+  });
 
   private draw(): void {
     const { ctx, atlas, hot, w, h, ridge, skyline } = this;
@@ -310,6 +314,7 @@ export class Horizon {
     const cx = w / 2;
     const handY = Math.max(skyline + depth * 0.12, this.handY);
     const flat = 1 - this.pull * 0.7;
+    const weight = isDay() ? 0.8 : 1;
     // The light that wanders on its own stays white. Only a real hand warms the land.
     const present = clamp01((this.hand - WANDER) / (1 - WANDER));
 
@@ -409,7 +414,7 @@ export class Horizon {
         if (seed < this.taken) continue;
         this.record?.push(x, y);
         const g = glyphForDepth(atlas, clamp01(light * 0.95), seed, 0.16);
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = alpha ** weight;
         const tone = isHot(heat, seed) ? flake(seed, x + this.handX * 0.6, y * 2) : -1;
         const { canvas } = hot[tone] ?? atlas;
         ctx.drawImage(

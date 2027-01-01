@@ -1,6 +1,7 @@
 import { ATLAS_FONT_PX } from "./config";
 import type { GlyphAtlas } from "./atlas";
 import { flake } from "../foil";
+import { isDay } from "../theme";
 import type { ParticleBuffer } from "./particles";
 
 export const BASE_SIZE = ATLAS_FONT_PX * 1.4;
@@ -27,6 +28,8 @@ export function drawParticles(
   const top = (cell - inkH) / 2;
   const base = ctx.getTransform();
   let turned = false;
+  // Thin ink on a light page looks fainter than the same light on a dark one.
+  const weight = isDay() ? 0.6 : 1;
 
   for (let i = 0; i < p.count; i++) {
     const a = p.alpha[i];
@@ -38,7 +41,7 @@ export function drawParticles(
     const w = BASE_SIZE * p.scale[i] * INK_W;
     const h = BASE_SIZE * p.scale[i] * INK_H;
 
-    ctx.globalAlpha = a > 1 ? 1 : a;
+    ctx.globalAlpha = a > 1 ? 1 : a ** weight;
     const tone = isHot(p.heat[i], p.seed[i])
       ? flake(p.seed[i], p.x[i], p.y[i], p.rot[i])
       : -1;

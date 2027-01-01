@@ -20,7 +20,7 @@ body {
 
 html {
   background: var(--bg);
-  color-scheme: dark;
+  color-scheme: var(--scheme);
 }
 
 body {
@@ -38,8 +38,8 @@ body[data-intro="running"] {
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--gold);
+  color: var(--ink);
 }
 
 :focus-visible {
@@ -182,6 +182,160 @@ body[data-intro="running"] {
 
 .nav__string[data-moving="true"] path {
   shape-rendering: auto;
+}
+
+/* The switch for the light. It hangs from the end of the line, as in a notebook. */
+.ribbon {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% - var(--hairline-w));
+  right: -14px;
+  width: 44px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ribbon:active {
+  cursor: grabbing;
+}
+
+.nav .ribbon {
+  transition: translate var(--dur-base) var(--ease-out);
+}
+
+.nav[data-folded="true"] .ribbon {
+  translate: 0 calc(var(--title-size) - var(--step--1) * 1.45);
+}
+
+.ribbon__cloth {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 16px;
+  height: 40px;
+  /* It may hang over a page of its own colour. */
+  filter: drop-shadow(0 1px 4px rgb(var(--shadow-ink) / 0.55));
+  transition: height var(--dur-fast) var(--ease-out);
+}
+
+/* The same cloth as the straps of the cards. */
+.ribbon__cloth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper) url("../public/badge/weave-light.webp") center / 16px auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+}
+
+[data-light="day"] .ribbon__cloth::before {
+  background: var(--ink) url("../public/badge/weave-dark.webp") center / 16px auto;
+}
+
+.ribbon:focus-visible .ribbon__cloth,
+.daybreak .ribbon__cloth {
+  height: 47px;
+}
+
+:root .ribbon:focus-visible .ribbon__cloth::before,
+:root .daybreak .ribbon__cloth::before {
+  background: var(--gold) url("../public/foil/leaf.webp") center / auto 64px;
+}
+
+/* The hand has it. */
+.ribbon[data-held="true"] .ribbon__cloth {
+  opacity: 0;
+}
+
+.ribbon__hint {
+  position: absolute;
+  top: 9px;
+  right: 38px;
+  padding: 4px 8px;
+  background: var(--bg);
+  color: var(--fg-metadata);
+  font-family: var(--font-utility);
+  font-size: var(--step--1);
+  font-weight: var(--weight-utility);
+  line-height: 1.45;
+  letter-spacing: var(--tracking-utility);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+
+.ribbon:focus-visible .ribbon__hint,
+.nav[data-folded="false"] .ribbon[data-known="false"] .ribbon__hint {
+  opacity: 1;
+}
+
+/* Where the window is this low, the quote needs the room. */
+@media (max-height: 460px) {
+  .nav .ribbon[data-known="false"]:not(:hover, :focus-visible) .ribbon__hint {
+    opacity: 0;
+  }
+}
+
+.ribbon[data-held="true"] .ribbon__hint {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .ribbon:hover .ribbon__cloth {
+    height: 47px;
+  }
+  :root .ribbon:hover .ribbon__cloth::before {
+    background: var(--gold) url("../public/foil/leaf.webp") center / auto 64px;
+  }
+  .ribbon:not([data-held="true"]):hover .ribbon__hint {
+    opacity: 1;
+  }
+}
+
+.daybreak {
+  position: fixed;
+  z-index: 95;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+
+.daybreak canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.daybreak .ribbon__cloth {
+  left: 0;
+}
+
+/* While it is pulled, three things lie on top of each other: the light that was, the one
+   that comes with its edge cut by lib/daylight.ts, and the letters with the ribbon. */
+.daybreak[data-shown="true"] {
+  display: block;
+  view-transition-name: daybreak;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(daybreak) {
+  display: none;
 }
 
 .nav[data-knocked] :is(.nav__item span, .nav__fold) {
@@ -348,7 +502,7 @@ body[data-intro="running"] {
   display: block;
   padding: calc(var(--grid) * 1.25) calc(var(--grid) * 1.75);
   background: var(--accent-deep);
-  color: var(--fg);
+  color: var(--paper);
   text-shadow: var(--shadow-pressed);
   box-shadow:
     0 0 0 5px var(--bg),
@@ -589,10 +743,10 @@ body[data-intro="running"] {
   position: relative;
   overflow: hidden;
   aspect-ratio: var(--card-ratio);
-  border: var(--hairline-w) solid var(--fg);
+  border: var(--hairline-w) solid var(--paper);
   border-radius: var(--block-radius);
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--paper);
+  color: var(--ink);
   padding: var(--block-pad);
   margin: 0;
   text-align: left;
@@ -624,6 +778,7 @@ body[data-intro="running"] {
 
 .block--photo {
   padding: 0;
+  border-color: var(--fg);
   background: var(--bg);
 }
 
@@ -780,10 +935,10 @@ body[data-intro="running"] {
 .overlay__sheet {
   position: absolute;
   inset: 0;
-  border: var(--hairline-w) solid var(--fg);
+  border: var(--hairline-w) solid var(--paper);
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
-  background: var(--fg);
+  background: var(--paper);
   will-change: transform;
 }
 
@@ -792,7 +947,7 @@ body[data-intro="running"] {
   z-index: 2;
   max-height: 82svh;
   padding: var(--overlay-pad);
-  color: var(--bg);
+  color: var(--ink);
 }
 
 /* Only once open, or it would cut off the letters flying in from the card. */
@@ -811,7 +966,7 @@ body[data-intro="running"] {
 }
 
 .overlay__close:focus-visible {
-  outline-color: var(--bg);
+  outline-color: var(--ink);
 }
 
 .overlay__content,
@@ -827,7 +982,7 @@ body[data-intro="running"] {
 }
 
 .overlay__panel[data-revealed="true"] .overlay__head {
-  background: var(--fg);
+  background: var(--paper);
 }
 
 .overlay__panel[data-revealed="false"] .overlay__head::after {
@@ -854,10 +1009,10 @@ body[data-intro="running"] {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--fg) 90%, transparent) 0%,
-    color-mix(in srgb, var(--fg) 65%, transparent) 30%,
-    color-mix(in srgb, var(--fg) 35%, transparent) 55%,
-    color-mix(in srgb, var(--fg) 10%, transparent) 80%,
+    color-mix(in srgb, var(--paper) 90%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 65%, transparent) 30%,
+    color-mix(in srgb, var(--paper) 35%, transparent) 55%,
+    color-mix(in srgb, var(--paper) 10%, transparent) 80%,
     transparent 100%
   );
 }
@@ -870,7 +1025,7 @@ body[data-intro="running"] {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--bg);
+  color: var(--ink);
   font-family: var(--font-utility);
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
@@ -897,7 +1052,7 @@ body[data-intro="running"] {
   font-size: var(--step-1);
   line-height: 1.55;
   max-width: 62ch;
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .overlay__body:last-child {
@@ -1349,7 +1504,7 @@ body[data-intro="running"] {
 .story__picture {
   position: relative;
   aspect-ratio: var(--work-ratio);
-  border: var(--hairline-w) solid var(--bg);
+  border: var(--hairline-w) solid var(--ink);
   will-change: transform;
 }
 
@@ -1389,7 +1544,7 @@ body[data-intro="running"] {
   border: 0;
   border-top: var(--hairline-w) solid var(--ink-rule);
   background: none;
-  color: var(--bg);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
@@ -1414,12 +1569,12 @@ body[data-intro="running"] {
     position: sticky;
     bottom: 0;
     margin-top: calc(var(--grid) * -2);
-    background: var(--fg);
+    background: var(--paper);
   }
 }
 
 .story__next:focus-visible {
-  outline-color: var(--bg);
+  outline-color: var(--ink);
 }
 
 .story__next > * {
@@ -1448,7 +1603,7 @@ body[data-intro="running"] {
 }
 
 .story .links__item {
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .story .links__item::before {
@@ -1456,7 +1611,7 @@ body[data-intro="running"] {
 }
 
 .story .links__item:focus-visible {
-  outline-color: var(--bg);
+  outline-color: var(--ink);
 }
 
 .story__full {
@@ -1997,8 +2152,8 @@ body[data-intro="running"] {
   width: 50%;
   overflow: hidden;
   visibility: hidden;
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--paper);
+  color: var(--ink);
   padding: var(--page-pad);
 
   /* Line heights and margins are multiples of --rule, so text sits on the lines. */
@@ -2025,11 +2180,11 @@ body[data-intro="running"] {
   pointer-events: none;
   background: linear-gradient(
     to right,
-    rgb(var(--shadow-tint) / 0.16) 0%,
-    rgb(var(--shadow-tint) / 0.09) 22%,
-    rgb(var(--shadow-tint) / 0.04) 50%,
-    rgb(var(--shadow-tint) / 0.01) 78%,
-    rgb(var(--shadow-tint) / 0) 100%
+    rgb(var(--shadow-ink) / 0.16) 0%,
+    rgb(var(--shadow-ink) / 0.09) 22%,
+    rgb(var(--shadow-ink) / 0.04) 50%,
+    rgb(var(--shadow-ink) / 0.01) 78%,
+    rgb(var(--shadow-ink) / 0) 100%
   );
 }
 
@@ -2168,14 +2323,14 @@ body[data-intro="running"] {
 /* Foil laid over one sentence, line after line, once its page is open. Plain gold until
    the picture is here. */
 .bpage__mark {
-  background: linear-gradient(var(--accent), var(--accent)) 0 50% / 100% 78% no-repeat;
+  background: linear-gradient(var(--gold), var(--gold)) 0 50% / 100% 78% no-repeat;
   color: inherit;
 }
 
 .post .bpage__mark,
 .bpage[data-read="true"] .bpage__mark {
   background-image:
-    url("../public/foil/leaf.webp"), linear-gradient(var(--accent), var(--accent));
+    url("../public/foil/leaf.webp"), linear-gradient(var(--gold), var(--gold));
 }
 
 .bpage .bpage__mark {
@@ -2201,7 +2356,7 @@ body[data-intro="running"] {
   justify-self: start;
   margin: calc(var(--grid) * -1.25) 0 calc(var(--grid) * -1.5);
   padding-block: calc((44px - var(--rule)) / 2);
-  color: var(--bg);
+  color: var(--ink);
   text-decoration-thickness: var(--hairline-w);
   text-underline-offset: 0.35em;
 }
@@ -2218,7 +2373,7 @@ body[data-intro="running"] {
   display: grid;
   grid-template-columns: calc(var(--rule) * 1.6) 1fr;
   padding-block: calc(var(--rule) * 0.5);
-  color: var(--bg);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -2302,7 +2457,7 @@ body[data-intro="running"] {
 }
 
 .tools__item[aria-pressed="true"] {
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .tools__item--last {
@@ -2310,7 +2465,7 @@ body[data-intro="running"] {
 }
 
 .bpage :focus-visible {
-  outline-color: var(--bg);
+  outline-color: var(--ink);
 }
 
 .book__leaf {
@@ -2365,8 +2520,8 @@ body[data-intro="running"] {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border: var(--hairline-w) solid var(--fg);
-  background: var(--bg);
+  border: var(--hairline-w) solid var(--paper);
+  background: var(--ink);
 }
 
 .cover__face--front {
@@ -2376,7 +2531,7 @@ body[data-intro="running"] {
   justify-items: center;
   width: 100%;
   padding: 0;
-  color: var(--fg);
+  color: var(--paper);
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
   cursor: pointer;
@@ -2388,7 +2543,7 @@ body[data-intro="running"] {
 
 .cover__face--back {
   transform: rotateY(180deg);
-  background: var(--fg);
+  background: var(--paper);
 }
 
 .cover__title {
@@ -2403,7 +2558,7 @@ body[data-intro="running"] {
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
   letter-spacing: var(--tracking-utility);
-  color: var(--fg-metadata);
+  color: var(--paper-metadata);
 }
 
 .cover__mark {
@@ -2411,7 +2566,7 @@ body[data-intro="running"] {
   height: clamp(48px, 6vw, 84px);
   background-image: radial-gradient(
     circle at center,
-    var(--fg-muted) 1px,
+    color-mix(in srgb, var(--paper) 42%, transparent) 1px,
     transparent 1.2px
   );
   background-size: 12px 12px;
@@ -2423,7 +2578,7 @@ body[data-intro="running"] {
     color: var(--fg);
   }
   .tools__item:hover {
-    color: var(--bg);
+    color: var(--ink);
   }
   .contents__row:hover .contents__title {
     text-decoration-color: currentColor;
@@ -2507,15 +2662,22 @@ body[data-intro="running"] {
 }
 
 .post__head {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: calc(var(--grid) * 2);
+  padding-right: calc(var(--grid) * 5);
   font-family: var(--font-utility);
   font-size: var(--step--1);
   font-weight: var(--weight-utility);
   letter-spacing: var(--tracking-utility);
   color: var(--fg-metadata);
+}
+
+/* On a page of its own a post has no line, so it hangs from the edge of the window. */
+.post__head .ribbon {
+  top: calc(var(--nav-top) * -1);
 }
 
 .post__back {
@@ -2529,14 +2691,14 @@ body[data-intro="running"] {
 
 .post__sheet {
   position: relative;
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--paper);
+  color: var(--ink);
   outline: var(--hairline-w) solid var(--frame);
   outline-offset: var(--frame-gap);
 }
 
 .post__sheet :focus-visible {
-  outline-color: var(--bg);
+  outline-color: var(--ink);
 }
 
 .post__text {
@@ -2577,7 +2739,7 @@ body[data-intro="running"] {
   display: block;
   padding: calc(var(--grid) * 3) var(--page-pad);
   border-top: var(--hairline-w) solid var(--ink-rule);
-  color: var(--bg);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -2585,7 +2747,7 @@ body[data-intro="running"] {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--bg);
+  background: var(--ink);
   opacity: 0;
   transition: opacity var(--dur-fast) linear;
 }
@@ -2833,7 +2995,7 @@ body[data-intro="running"] {
 .button--full {
   border-color: var(--accent-deep);
   background: var(--accent-deep);
-  color: var(--fg);
+  color: var(--paper);
   font-weight: var(--weight-on-foil);
   text-shadow: var(--shadow-pressed);
   isolation: isolate;
@@ -2937,11 +3099,11 @@ body[data-intro="running"] {
 .badge__print {
   position: absolute;
   inset: 9.9% 6.6% 4.1%;
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .badge[data-tone="dark"] .badge__print {
-  color: var(--fg);
+  color: var(--paper);
 }
 
 /* What the laminate mirrors. The hole and the round corners mirror nothing. */
@@ -3057,18 +3219,18 @@ body[data-intro="running"] {
   min-width: 0;
   max-width: 50cqw;
   height: 8.6cqw;
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .pass {
   /* The card is lighter than the page, and a reflection may lie on the words. */
-  --fg-metadata: color-mix(in srgb, var(--fg) 80%, var(--bg));
+  --paper-metadata: color-mix(in srgb, var(--paper) 80%, var(--ink));
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 
 .pass__head,
 .pass__rows dt {
-  color: var(--fg-metadata);
+  color: var(--paper-metadata);
 }
 
 .pass__title {
@@ -3077,7 +3239,7 @@ body[data-intro="running"] {
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
-  color: var(--fg);
+  color: var(--paper);
 }
 
 @container (max-width: 205px) {
@@ -3092,7 +3254,7 @@ body[data-intro="running"] {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--ink);
 }
 
 .pass__photo canvas {
@@ -3115,7 +3277,7 @@ body[data-intro="running"] {
   padding: 0 1ch;
   text-align: center;
   text-wrap: balance;
-  color: var(--fg-metadata);
+  color: var(--paper-metadata);
 }
 
 .pass__photo[data-taken="true"] p {
@@ -3146,8 +3308,8 @@ body[data-intro="running"] {
   padding: 0 1ch;
   border: 0;
   border-radius: 0;
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -3236,7 +3398,7 @@ body[data-intro="running"] {
     border-color: var(--fg);
   }
   .pass__save:hover {
-    background: color-mix(in srgb, var(--fg) 84%, var(--bg));
+    background: color-mix(in srgb, var(--paper) 84%, var(--ink));
   }
   .switch:hover .switch__wave path {
     opacity: 1;

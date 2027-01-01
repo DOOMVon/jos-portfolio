@@ -1,4 +1,4 @@
-import { getAtlas, type GlyphAtlas } from "./atlas";
+import { frontAtlas, getAtlas, type GlyphAtlas } from "./atlas";
 import { MAX_DPR } from "./config";
 import { createParticles, type ParticleBuffer } from "./particles";
 import { drawParticles } from "./renderer";
@@ -17,7 +17,8 @@ export interface GlyphBehaviour {
 
 export interface SurfaceOptions {
   capacity: number;
-  color: string;
+  /** Without one the letters are in what the page is printed in. */
+  color?: string;
 }
 
 export class GlyphSurface {
@@ -52,7 +53,8 @@ export class GlyphSurface {
 
   mount(): void {
     this.measure();
-    this.atlas = getAtlas(mono(), this.options.color, this.dpr);
+    const { color } = this.options;
+    this.atlas = color ? getAtlas(mono(), color, this.dpr) : frontAtlas(this.dpr);
 
     this.observer = new ResizeObserver(() => {
       this.measure();

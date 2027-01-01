@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostSketch } from "@/components/blogs/PostSketch";
 import { PostText } from "@/components/blogs/PostText";
+import { Daylight } from "@/components/nav/Daylight";
 import { numbered, POSTS } from "@/lib/blogs/content";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -51,6 +52,7 @@ export default async function PostPage({ params }: Props) {
           BACK TO THE NOTEBOOK
         </Link>
         <span>{`${numbered(index)} / ${numbered(POSTS.length - 1)}`}</span>
+        <Daylight />
       </div>
       <article className="post__sheet">
         <div className="post__text">

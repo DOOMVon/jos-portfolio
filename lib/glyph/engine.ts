@@ -1,4 +1,4 @@
-import { getAtlas, goldAtlases, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
+import { frontAtlas, goldAtlases, glyphForDepth, textGlyph, type GlyphAtlas } from "./atlas";
 import { globeSpot, type Spot } from "./globe";
 import { easeAlphaStep, springStep, warm } from "./integrator";
 import type { HeaderHandle } from "../header";
@@ -23,7 +23,7 @@ import { applyFieldTargets } from "./targets/field";
 import { seedCollapse, stepGravity } from "./targets/physics";
 import { sampleElements, sampleText } from "./targets/textMask";
 import { createLoop } from "./ticker";
-import { mono, paper, token } from "../theme";
+import { mono, token } from "../theme";
 
 export interface EngineOptions {
   getRevealElements: () => HTMLElement[];
@@ -117,7 +117,7 @@ export class GlyphEngine {
   start(): void {
     this.measure();
 
-    this.atlas = getAtlas(mono(), paper(), this.dpr);
+    this.atlas = frontAtlas(this.dpr);
     this.hot = goldAtlases(this.dpr);
 
     this.enterPhase(this.opts.skipIntro ? "idle" : "loading");

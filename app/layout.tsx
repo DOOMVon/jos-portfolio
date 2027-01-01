@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { fontClassNames } from "@/lib/fonts";
 import { SOCIALS } from "@/lib/contacts/content";
+import { LIGHT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const title = "Jo's Portfolio";
@@ -39,13 +40,12 @@ const person = {
   sameAs: SOCIALS.map(({ href }) => href),
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={fontClassNames}>
+    <html lang="en" className={fontClassNames} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LIGHT_SCRIPT }} />
+      </head>
       <body>
         {children}
         <script

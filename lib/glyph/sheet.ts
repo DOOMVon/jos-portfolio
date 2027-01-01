@@ -1,4 +1,4 @@
-import { paper } from "../theme";
+import { front } from "../theme";
 
 /** An offscreen canvas that keeps its size until told otherwise. */
 export class Sheet {
@@ -25,7 +25,7 @@ export class Bitmap extends Sheet {
     this.data = new ImageData(width, height);
   }
 
-  flush(colour = paper()): void {
+  flush(colour = front()): void {
     const { pen, canvas } = this;
     if (!pen) return;
     pen.putImageData(this.data, 0, 0);

@@ -39,7 +39,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Ticker | `lib/glyph/ticker.ts` | One shared `requestAnimationFrame` loop. Pauses when the tab is hidden |
 | Particles | `lib/glyph/particles.ts` | Struct-of-arrays storage in typed arrays, allocated once |
 | Integrator | `lib/glyph/integrator.ts` | Damped springs towards each particle's target |
-| Atlas | `lib/glyph/atlas.ts` | Pre-renders every character into one bitmap, cached by font, colour and DPR |
+| Atlas | `lib/glyph/atlas.ts` | Pre-renders every character into one bitmap, cached by font, colour and DPR. Those in the colour of the page are recoloured when the light changes |
 | Renderer | `lib/glyph/renderer.ts` | Draws each particle with `drawImage` from the atlas |
 | Text mask | `lib/glyph/targets/textMask.ts` | Samples text into points, so particles can land on real headings |
 | Horizon | `lib/glyph/horizon.ts` | Heightfield landscape with hidden-surface removal, no WebGL |
@@ -51,6 +51,7 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 | Curl | `lib/book/curl.ts` | Bends a page. `snapshot.ts` draws the live page into a bitmap first |
 | Sketch | `lib/sketch/sketch.ts` | Pencil, eraser, words along a line, ripples and endings, shared by every drawing page |
 | Scenes | `lib/sketch/scenes/` | One file per post, on top of a small position based physics in `world.ts` |
+| Daylight | `lib/daylight.ts` | The switch between dark and light: a line that is pulled over the page, with an edge of letters |
 | Finale | `lib/finale/finale.ts` | The end of the page, act by act. `stage.ts` connects it to the cards and the sound |
 | Keepsakes | `lib/finale/keepsakes.ts` | Pages, photos and words that drift into the globe, made from what the page has already loaded |
 | Score | `lib/finale/score.ts` | How loud both recordings are, 50 times a second. Drives the shake and the vibration |
@@ -80,7 +81,10 @@ ticker ──> behaviour or phase ──> springs ──> renderer
 - **One flash.** The screen brightens once and fades. Nothing flickers.
 - **The card is made from real ones.** The plastic, the clip and the webbing are renders modelled after photos of real badges, measured in millimetres and lit by a photographed studio. The print on them is ordinary text.
 - **Less sharp before less smooth.** On a slow device the finale first draws at a lower resolution, then with fewer letters.
-- **Two colours, one hue, and gold.** Every shade is `--bg` or `--fg` at some strength, defined in `styles/tokens.css`. Gold is a reaction: letters take it when a visitor moves them and lose it as they slow down. At rest it only marks what to press, one sentence a post and the end of the progress line. It is never text on paper, where its contrast is too low.
+- **Two materials, two lights.** `--ink` and `--paper` never change, so a notebook page is paper and a cover is ink in either light. `--bg` and `--fg` are what the page is printed on and in, and trade places in daylight. Everything else is mixed from those four in `styles/tokens.css`. Daylight is a little darker than paper, or the notebook and the cards would disappear into it.
+- **Letters are recoloured, not redrawn.** Every letter comes from sheets drawn in advance. When the light changes, those sheets take the other colour in place, so nothing has to be measured or laid out again. The portrait turns its light around, because ink has to lie where a face is dark.
+- **The switch is the line.** The ribbon in the header pulls the other light down over the page (`lib/daylight.ts`). The browser holds a picture of the old light and shows the live page in the new one above it, through a clip path that follows the hand. Older browsers and reduced motion switch at once. The choice is applied before the first paint, so a page in daylight never flashes dark.
+- **Gold is a reaction.** Letters take it when a visitor moves them and lose it as they slow down. At rest it only marks what to press, one sentence a post and the end of the progress line. It is never text on paper, where its contrast is too low.
 - **Foil, not a gradient.** `lib/foil.ts` lights a grainy, slightly folded sheet pixel by pixel from wherever the cursor is, with tones measured from photos of real foil. It draws only while the light moves. The white words on it carry a thin shadow, which is what keeps them apart from the brightest gold.
 - **A letter is gold or it is not.** Letters change one by one, from sheets that are drawn in advance, instead of being blended. That costs no extra draw calls. Each picks one of three tones by where it is and how it is turned, so it glints as it flies.
 - **Pixels over draw calls.** Drawing 6,000 moving letters one by one took 22 ms a frame. Writing them into one pixel buffer and drawing that once takes under 2 ms, shapes included.

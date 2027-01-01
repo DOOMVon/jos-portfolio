@@ -1,6 +1,6 @@
 import { MAX_DPR } from "./glyph/config";
 import { createLoop } from "./glyph/ticker";
-import { accent } from "./theme";
+import { gold } from "./theme";
 import picture from "@/public/foil/leaf.webp";
 
 /** Gold leaf by brightness, measured from photos of real foil: brown in the shade, cream in the light. */
@@ -177,7 +177,7 @@ export async function fetchLeaf(): Promise<void> {
 export function leaf(pen: CanvasRenderingContext2D): CanvasPattern | string {
   const pattern = sheet && pen.createPattern(sheet, "repeat");
   pattern?.setTransform(new DOMMatrix().scale(0.5));
-  return pattern ?? accent();
+  return pattern ?? gold();
 }
 
 /** The foil behind a marked sentence, stretched over all of its lines as CSS does it. */
